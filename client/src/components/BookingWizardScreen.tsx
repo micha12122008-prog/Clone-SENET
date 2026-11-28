@@ -1253,7 +1253,7 @@ export function BookingWizardScreen({
         </div>
       </div>
 
-      {/* Секція «Мої бронювання з живого API»: перегляд, QR-код броні, скасування та перенесення з правилом 2 годин */}
+      {/* Секція «Мої бронювання»: перегляд, QR-код броні, скасування та перенесення з правилом 2 годин */}
       <div className="rounded-3xl border border-zinc-800 bg-zinc-900/90 p-6 shadow-xl sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-4">
           <div>
@@ -1268,6 +1268,24 @@ export function BookingWizardScreen({
             {t.refreshBookingsBtn}
           </button>
         </div>
+
+        {errorBanner && (
+          <div
+            role="alert"
+            className="mt-4 rounded-2xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-200 sm:text-sm"
+          >
+            {errorBanner}
+          </div>
+        )}
+
+        {statusBanner && (
+          <div
+            role="status"
+            className="mt-4 rounded-2xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-xs font-medium text-emerald-200 sm:text-sm"
+          >
+            {statusBanner}
+          </div>
+        )}
 
         {bookings.length > 0 ? (
           <div className="mt-5 space-y-4">
@@ -1319,7 +1337,9 @@ export function BookingWizardScreen({
                               : 'border-amber-500/40 bg-amber-500/10 text-amber-300'
                           }`}
                         >
-                          {ruleCheck.allowed ? t.ruleAllowedBadge : t.ruleLockedBadge}
+                          {ruleCheck.allowed
+                            ? t.ruleAllowedBadge
+                            : `${t.ruleLockedBadge} (${Math.max(0, ruleCheck.minutesUntilStart)} хв)`}
                         </span>
                       </div>
 
