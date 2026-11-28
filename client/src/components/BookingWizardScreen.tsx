@@ -52,10 +52,6 @@ function getTomorrowYmd(): string {
   return d.toISOString().slice(0, 10)
 }
 
-function getTodayYmd(): string {
-  return new Date().toISOString().slice(0, 10)
-}
-
 function formatHoldTimer(seconds: number): string {
   const safe = Math.max(0, seconds)
   const mins = Math.floor(safe / 60)
@@ -66,168 +62,162 @@ function formatHoldTimer(seconds: number): string {
 const WIZARD_TEXT = {
   uk: {
     aria: 'Майстер бронювання місця OBSIDIAN PC CLUB',
-    badge: 'Тиждень 4 • Майстер бронювання (Live API)',
-    title: 'Майстер бронювання ігрового місця',
+    badge: 'Онлайн-бронювання',
+    title: 'Бронювання ігрового місця',
     subtitle:
-      'Оберіть тип і зону, дату, час і тривалість (включно з пакетом 3+1), утримайте місце на сервері на 10 хв (isHold: true), додайте допи та підтвердіть бронь (Hold → Confirmed).',
+      'Оберіть тип і зону, дату, час і тривалість сесії (включно з пакетом 3+1), основне або сусідні місця для команди, додаткові послуги та спосіб оплати.',
     backHomeBtn: '← На головну',
     catalogBtn: 'Каталог зон',
-    holdTimerTitle: 'Серверне утримання місць (10 хвилин • Hold TTL)',
-    holdTimerActiveDesc:
-      'Місце утримується на бекенді (status: HOLD). Таймер рахується від серверного holdExpiresAt.',
+    holdTimerTitle: 'Утримання місця (10 хвилин)',
+    holdTimerActiveDesc: 'Обране місце тимчасово закріплено за вами:',
     holdTimerIdleDesc:
-      'Оберіть місце на кроці 3 та натисніть «Утримати на сервері (10 хв)» або «Далі →», щоб створити серверний HOLD.',
+      'Оберіть вільне місце на кроці 3 — воно закріпиться за вами на 10 хвилин на час оформлення.',
     holdTimerExpiredAlert:
-      'Серверний час утримання (10 хвилин) вичерпано — бекенд автоматично звільнив місце.',
-    holdOnServerBtn: 'Утримати на сервері (POST /bookings • isHold: true)',
-    holdingOnServerBtn: 'Створення HOLD на сервері...',
-    testParallelConflictBtn: 'Тест конфлікту: запит іншого клієнта на це місце (409)',
+      'Час утримання (10 хвилин) вичерпано — місце звільнено. Оберіть місце знову.',
+    holdOnServerBtn: 'Закріпити місце на 10 хв',
+    holdingOnServerBtn: 'Закріплення місця...',
     steps: [
       '1. Тип і зона',
-      '2. Дата, час і 3+1',
-      '3. Місце і Hold (10 хв)',
-      '4. Допи',
-      '5. Підтвердження (Confirm)',
+      '2. Дата і час',
+      '3. Вибір місця',
+      '4. Додатково',
+      '5. Підтвердження',
     ],
     step1Header: 'Крок 1. Оберіть тип пристрою та ігрову зону',
-    step2Header: 'Крок 2. Оберіть дату, час старту та тривалість (1 / 2 / 3 год або 3+1)',
+    step2Header: 'Крок 2. Оберіть дату, час початку та тривалість сесії',
     dateLabel: 'Дата візиту',
     startTimeLabel: 'Час початку',
-    quickSlotsLabel: 'Швидкі слоти:',
-    testUnder2hBtn: 'Слот за 1 год від зараз (тест правила 2 год)',
-    durationLabel: 'Тривалість сесії та пакет 3+1',
+    quickSlotsLabel: 'Швидкий вибір часу:',
+    durationLabel: 'Тривалість сесії',
     package3Plus1Note:
-      'Пакет 3+1 — це одна бронь: ігрове місце закріплюється на 4 години, а до сплати рахується лише 3 години (окремого гаманця годин немає).',
-    step3Header: 'Крок 3. Оберіть місце, сусідні місця та утримайте їх на сервері (10 хв)',
+      'Пакет 3+1: ігрове місце бронюється на 4 години, а до сплати нараховується вартість лише 3 годин.',
+    step3Header: 'Крок 3. Оберіть місце або сусідні місця для команди',
     step3Hint:
-      'Натисніть на вільне місце або знайдіть сусідні місця через API. При переході далі місце блокується на сервері на 10 хвилин (isHold: true).',
-    addAdjacentBtn: '+ Знайти сусідні місця для команди (GET /bookings/adjacent-seats)',
-    clearSeatsBtn: 'Очистити вибір місць',
+      'Натисніть на вільне місце в залі або додайте сусідні місця поруч для спільної гри з командою.',
+    addAdjacentBtn: '+ Підібрати сусідні місця поруч',
+    clearSeatsBtn: 'Скинути вибір',
     selectedSeatsLabel: 'Обрані місця:',
     noSeatsSelected: 'Ще не обрано жодного місця',
-    step4Header: 'Крок 4. Додаткові послуги до броні (допи)',
+    step4Header: 'Крок 4. Додаткові послуги до броні',
     step4Hint: 'Напої, снеки, другий геймпад або супровід VR-оператора',
-    step5Header: 'Крок 5. Підтвердження утриманої броні (Hold → Confirmed) та оплата',
-    paymentTimingLabel: 'Коли сплачувати',
+    step5Header: 'Крок 5. Підтвердження та спосіб оплати',
+    paymentTimingLabel: 'Варіант оплати',
     payFullOnlineTitle: 'Оплата повністю (зараз)',
-    payFullOnlineDesc: 'Списання повної суми з балансу або карткою онлайн',
-    payOnSiteTitle: 'Оплата на місці (на ресепшені)',
-    payOnSiteDesc: 'Оплата готівкою або карткою адміністратору перед стартом',
-    paymentMethodLabel: 'Спосіб оплати (enum)',
-    summaryZone: 'Зона та тип',
-    summarySeats: 'Місця (основне + сусідні)',
+    payFullOnlineDesc: 'Списання з балансу або оплата карткою онлайн',
+    payOnSiteTitle: 'Оплата на місці',
+    payOnSiteDesc: 'Оплата готівкою або карткою на ресепшені клубу',
+    paymentMethodLabel: 'Спосіб оплати',
+    summaryZone: 'Ігрова зона',
+    summarySeats: 'Місця',
     summaryWindow: 'Дата та час',
     summaryDuration: 'Тривалість',
-    summaryHoldStatus: 'Серверний HOLD',
+    summaryHoldStatus: 'Утримання місця',
     summarySeatsCost: 'Вартість місць',
-    summaryExtrasCost: 'Вартість допів',
+    summaryExtrasCost: 'Додаткові послуги',
     summaryTotal: 'Разом до сплати',
     summaryPrepaid: 'До сплати зараз',
     prevStepBtn: '← Назад',
     nextStepBtn: 'Далі →',
-    confirmBookingBtn: 'Підтвердити бронювання (POST /bookings/:id/confirm) →',
-    submittingBookingBtn: 'Підтвердження на сервері...',
-    myBookingsTitle: 'Мої бронювання з живого API (Скасування та Перенесення • Правило 2 годин)',
+    confirmBookingBtn: 'Підтвердити бронювання →',
+    submittingBookingBtn: 'Оформлення бронювання...',
+    myBookingsTitle: 'Мої бронювання',
     myBookingsSubtitle:
-      'Дані завантажуються з GET /api/bookings/my. Скасування (POST /cancel) та перенесення (POST /reschedule) перевіряють правило 2 годин на сервері.',
-    refreshBookingsBtn: 'Оновити список з API',
-    noBookingsYet: 'У базі API ще немає ваших бронювань. Пройдіть майстер вище, щоб створити бронь.',
-    statusConfirmed: 'CONFIRMED',
-    statusHold: 'HOLD (10 ХВ)',
-    statusCancelled: 'CANCELLED',
+      'Скасування або перенесення часу доступне не пізніше ніж за 2 години до початку сесії.',
+    refreshBookingsBtn: 'Оновити',
+    noBookingsYet: 'У вас поки немає активних бронювань.',
+    statusConfirmed: 'Підтверджено',
+    statusHold: 'Утримується (10 хв)',
+    statusCancelled: 'Скасовано',
     paidOnlineBadge: 'Оплачено повністю',
     payOnSiteBadge: 'Оплата на місці',
-    ruleAllowedBadge: '≥ 2 год до старту (зміни дозволені)',
-    ruleLockedBadge: '< 2 год до старту (захищено правилом 2 год)',
-    cancelBtn: 'Скасувати бронь (API)',
-    rescheduleBtn: 'Перенести час (API)',
-    applyRescheduleBtn: 'Відправити POST /reschedule',
+    ruleAllowedBadge: 'Доступна зміна / скасування',
+    ruleLockedBadge: 'Менше 2 год до старту',
+    cancelBtn: 'Скасувати бронь',
+    rescheduleBtn: 'Перенести час',
+    applyRescheduleBtn: 'Зберегти новий час',
     closeRescheduleBtn: 'Закрити',
-    copyQrTokenBtn: 'Скопіювати QR-токен для чек-іну',
+    copyQrTokenBtn: 'Скопіювати QR-код',
     copiedQrTokenBtn: 'Скопійовано ✓',
     currencyUnit: 'грн',
     hoursShort: 'год',
   },
   en: {
     aria: 'OBSIDIAN PC CLUB Seat Booking Wizard',
-    badge: 'Week 4 • Booking Wizard (Live API)',
-    title: 'Gaming Station Booking Wizard',
+    badge: 'Online Booking',
+    title: 'Gaming Station Booking',
     subtitle:
-      'Select device type & zone, date, time & duration (including 3+1 package), hold the seat on the server for 10 min (isHold: true), add extras, and confirm (Hold → Confirmed).',
+      'Select device type & zone, date, time & duration (including 3+1 package), main or adjacent team seats, extras, and payment method.',
     backHomeBtn: '← Back to Home',
     catalogBtn: 'Zones Catalog',
-    holdTimerTitle: 'Server-Side Seat Hold (10 minutes • Hold TTL)',
-    holdTimerActiveDesc:
-      'Seat is held on the backend (status: HOLD). Countdown is synchronized with server holdExpiresAt.',
+    holdTimerTitle: 'Seat Hold (10 minutes)',
+    holdTimerActiveDesc: 'Your selected seat is temporarily reserved for you:',
     holdTimerIdleDesc:
-      'Select a seat in Step 3 and click "Hold on Server (10m)" or "Next Step →" to create a server HOLD.',
+      'Select a free seat in Step 3 — it will be reserved for you for 10 minutes while you complete the booking.',
     holdTimerExpiredAlert:
-      'Server 10-minute seat hold has expired — the backend automatically released the seat.',
-    holdOnServerBtn: 'Hold on Server (POST /bookings • isHold: true)',
-    holdingOnServerBtn: 'Creating HOLD on server...',
-    testParallelConflictBtn: 'Test Conflict: Parallel Request for Held Seat (409)',
+      'The 10-minute hold time has expired and the seat was released. Please select a seat again.',
+    holdOnServerBtn: 'Reserve seat for 10 min',
+    holdingOnServerBtn: 'Reserving seat...',
     steps: [
       '1. Type & Zone',
-      '2. Date, Time & 3+1',
-      '3. Seat & Hold (10m)',
+      '2. Date & Time',
+      '3. Select Seat',
       '4. Extras',
-      '5. Confirm & Pay',
+      '5. Confirm',
     ],
     step1Header: 'Step 1. Select Device Type & Gaming Zone',
-    step2Header: 'Step 2. Select Date, Start Time & Duration (1 / 2 / 3 hrs or 3+1)',
+    step2Header: 'Step 2. Select Date, Start Time & Duration',
     dateLabel: 'Visit Date',
     startTimeLabel: 'Start Time',
-    quickSlotsLabel: 'Quick slots:',
-    testUnder2hBtn: 'Slot 1 hr from now (test 2-hour rule)',
-    durationLabel: 'Session Duration & 3+1 Package',
+    quickSlotsLabel: 'Quick time slots:',
+    durationLabel: 'Session Duration',
     package3Plus1Note:
-      'The 3+1 package is a single booking: the seat is occupied for 4 hours while you only pay for 3 hours (no separate hours wallet).',
-    step3Header: 'Step 3. Select Main Seat, Adjacent Team Seats & Hold on Server (10m)',
+      '3+1 Package: your station is reserved for 4 hours while you only pay for 3 hours.',
+    step3Header: 'Step 3. Select Seat or Adjacent Seats for Your Team',
     step3Hint:
-      'Click a free seat or find adjacent seats via API. Moving forward locks the seat on the server for 10 minutes (isHold: true).',
-    addAdjacentBtn: '+ Find Adjacent Team Seats (GET /bookings/adjacent-seats)',
-    clearSeatsBtn: 'Clear Seat Selection',
+      'Click an available seat or pick adjacent seats nearby to play together with your team.',
+    addAdjacentBtn: '+ Find Adjacent Seats Nearby',
+    clearSeatsBtn: 'Clear Selection',
     selectedSeatsLabel: 'Selected seats:',
     noSeatsSelected: 'No seats selected yet',
-    step4Header: 'Step 4. Booking Extras (Add-ons)',
+    step4Header: 'Step 4. Booking Extras',
     step4Hint: 'Drinks, snacks, second DualSense controller, or VR operator assistance',
-    step5Header: 'Step 5. Confirm Held Booking (Hold → Confirmed) & Payment',
-    paymentTimingLabel: 'When to Pay',
+    step5Header: 'Step 5. Confirmation & Payment',
+    paymentTimingLabel: 'Payment Option',
     payFullOnlineTitle: 'Pay in Full (Now)',
-    payFullOnlineDesc: 'Deduct full amount from player balance or by card online',
-    payOnSiteTitle: 'Pay on Site (At Reception)',
-    payOnSiteDesc: 'Pay by cash or card at the reception desk upon arrival',
-    paymentMethodLabel: 'Payment Method (enum)',
-    summaryZone: 'Zone & Type',
-    summarySeats: 'Seats (Main + Adjacent)',
-    summaryWindow: 'Date & Time Window',
+    payFullOnlineDesc: 'Deduct from balance or pay by card online',
+    payOnSiteTitle: 'Pay on Site',
+    payOnSiteDesc: 'Pay by cash or card at the reception desk',
+    paymentMethodLabel: 'Payment Method',
+    summaryZone: 'Gaming Zone',
+    summarySeats: 'Seats',
+    summaryWindow: 'Date & Time',
     summaryDuration: 'Duration',
-    summaryHoldStatus: 'Server HOLD',
+    summaryHoldStatus: 'Seat Hold',
     summarySeatsCost: 'Seats Cost',
-    summaryExtrasCost: 'Extras Cost',
+    summaryExtrasCost: 'Extras',
     summaryTotal: 'Total Amount',
     summaryPrepaid: 'Due Now',
-    prevStepBtn: '← Previous',
-    nextStepBtn: 'Next Step →',
-    confirmBookingBtn: 'Confirm Booking (POST /bookings/:id/confirm) →',
-    submittingBookingBtn: 'Confirming on server...',
-    myBookingsTitle: 'My Bookings from Live API (Cancel & Reschedule • 2-Hour Rule)',
+    prevStepBtn: '← Back',
+    nextStepBtn: 'Next →',
+    confirmBookingBtn: 'Confirm Booking →',
+    submittingBookingBtn: 'Confirming booking...',
+    myBookingsTitle: 'My Bookings',
     myBookingsSubtitle:
-      'Loaded from GET /api/bookings/my. Cancel (POST /cancel) and Reschedule (POST /reschedule) enforce the 2-hour rule on the server.',
-    refreshBookingsBtn: 'Refresh from API',
-    noBookingsYet: 'No bookings found in the live API yet. Complete the wizard above to create one.',
-    statusConfirmed: 'CONFIRMED',
-    statusHold: 'HOLD (10 MIN)',
-    statusCancelled: 'CANCELLED',
+      'Canceling or rescheduling is available up to 2 hours before the session starts.',
+    refreshBookingsBtn: 'Refresh',
+    noBookingsYet: 'You do not have any bookings yet.',
+    statusConfirmed: 'Confirmed',
+    statusHold: 'Held (10 min)',
+    statusCancelled: 'Cancelled',
     paidOnlineBadge: 'Paid in Full',
     payOnSiteBadge: 'Pay on Site',
-    ruleAllowedBadge: '≥ 2 hrs before start (changes allowed)',
-    ruleLockedBadge: '< 2 hrs before start (protected by 2-hour rule)',
-    cancelBtn: 'Cancel Booking (API)',
-    rescheduleBtn: 'Reschedule Time (API)',
-    applyRescheduleBtn: 'Send POST /reschedule',
+    ruleAllowedBadge: 'Changes allowed',
+    ruleLockedBadge: 'Less than 2 hrs to start',
+    cancelBtn: 'Cancel Booking',
+    rescheduleBtn: 'Reschedule',
+    applyRescheduleBtn: 'Save New Time',
     closeRescheduleBtn: 'Close',
-    copyQrTokenBtn: 'Copy QR Token for Check-in',
+    copyQrTokenBtn: 'Copy QR Code',
     copiedQrTokenBtn: 'Copied ✓',
     currencyUnit: 'UAH',
     hoursShort: 'hrs',
@@ -470,8 +460,8 @@ export function BookingWizardScreen({
         setServerHeldBookings([])
         setStatusBanner(
           locale === 'en'
-            ? `Found ${adjacentIds.length} adjacent seats via GET /api/bookings/adjacent-seats`
-            : `Знайдено ${adjacentIds.length} сусідні вільні місця через GET /api/bookings/adjacent-seats`,
+            ? `Selected ${adjacentIds.length} adjacent seats for your team.`
+            : `Підібрано ${adjacentIds.length} сусідні місця для вашої команди.`,
         )
         return
       }
@@ -493,7 +483,6 @@ export function BookingWizardScreen({
     }
   }
 
-  // Створює реальний серверний HOLD (POST /api/bookings з isHold: true)
   const handleCreateServerHold = async (): Promise<ClientBookingRecord[] | null> => {
     if (!activeZone || selectedPlaces.length === 0) {
       setErrorBanner(t.noSeatsSelected)
@@ -533,47 +522,17 @@ export function BookingWizardScreen({
       await refreshBookingsFromApi()
       setStatusBanner(
         locale === 'en'
-          ? `Server HOLD created (ID: ${held.map((h) => h.id.slice(0, 8)).join(', ')}) — seat locked in PostgreSQL for 10 minutes!`
-          : `Серверне утримання створено (ID: ${held.map((h) => h.id.slice(0, 8)).join(', ')}) — місце заблоковано в PostgreSQL на 10 хвилин!`,
+          ? `Seats (${held.map((h) => h.computerName).join(', ')}) reserved for 10 minutes.`
+          : `Місця (${held.map((h) => h.computerName).join(', ')}) тимчасово закріплено за вами на 10 хвилин.`,
       )
       return held
     } catch (err) {
       setErrorBanner(
-        err instanceof Error ? err.message : 'Помилка створення серверного утримання',
+        err instanceof Error ? err.message : 'Помилка утримання місця',
       )
       return null
     } finally {
       setIsHoldingServer(false)
-    }
-  }
-
-  // Демонструє, що утримане місце реально заблоковане на бекенді для іншого клієнта (повертає 409 Conflict з сервера)
-  const handleTestParallelConflict = async () => {
-    if (!activeZone || selectedPlaces.length === 0) return
-    setErrorBanner(null)
-    setStatusBanner(null)
-
-    try {
-      await createServerSeatHold({
-        userId: session?.user.id,
-        deviceType: activeZone.deviceType,
-        zoneId: activeZone.id,
-        zoneName: activeZone.name,
-        categoryKind: activeZone.categoryKind as ZoneCategoryKind,
-        placeIds: [selectedPlaces[0].id],
-        placeNames: [selectedPlaces[0].name],
-        hourlyRate: activeZone.baseHourlyRate,
-        date: dateYmd,
-        startTimeHm,
-        durationPresetId,
-        extras: [],
-      })
-    } catch (err) {
-      setErrorBanner(
-        err instanceof Error
-          ? `Відповідь сервера (409 Conflict): ${err.message}`
-          : '409 Conflict',
-      )
     }
   }
 
@@ -591,18 +550,6 @@ export function BookingWizardScreen({
       const next = Math.max(0, Math.min(5, current + delta))
       return { ...prev, [extraId]: next }
     })
-  }
-
-  const handleSetSlotUnderTwoHours = () => {
-    const oneHourLater = new Date(Date.now() + 60 * 60 * 1000)
-    setDateYmd(getTodayYmd())
-    setStartTimeHm(
-      oneHourLater.toLocaleTimeString('uk-UA', {
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
-    )
-    setServerHeldBookings([])
   }
 
   const handleConfirmBooking = async () => {
@@ -650,15 +597,14 @@ export function BookingWizardScreen({
       setHoldSecondsLeft(0)
       await refreshBookingsFromApi()
 
-      const primary = confirmedList[0]
       setStatusBanner(
         locale === 'en'
-          ? `Booking #${primary.id} (${confirmedList.map((c) => c.computerName).join(', ')}) confirmed on server (HOLD → CONFIRMED)!`
-          : `Бронювання #${primary.id} (${confirmedList.map((c) => c.computerName).join(', ')}) підтверджено на сервері (HOLD → CONFIRMED)!`,
+          ? `Booking for ${confirmedList.map((c) => c.computerName).join(', ')} successfully confirmed!`
+          : `Бронювання місця ${confirmedList.map((c) => c.computerName).join(', ')} успішно підтверджено!`,
       )
     } catch (err) {
       setErrorBanner(
-        err instanceof Error ? err.message : 'Помилка підтвердження броні на сервері',
+        err instanceof Error ? err.message : 'Помилка підтвердження бронювання',
       )
     } finally {
       setIsSubmitting(false)
@@ -672,13 +618,14 @@ export function BookingWizardScreen({
       const res = await cancelClientBooking(bookingId)
       if (serverHeldBookings.some((h) => h.id === bookingId)) {
         setServerHeldBookings([])
+        setHoldSecondsLeft(0)
       }
       await refreshBookingsFromApi()
       setStatusBanner(
         res.message ??
           (locale === 'en'
-            ? `Booking #${bookingId} cancelled via API.`
-            : `Бронювання #${bookingId} скасовано через API.`),
+            ? 'Booking has been cancelled.'
+            : 'Бронювання успішно скасовано.'),
       )
     } catch (err) {
       setErrorBanner(err instanceof Error ? err.message : 'Помилка скасування броні')
@@ -698,8 +645,8 @@ export function BookingWizardScreen({
       await refreshBookingsFromApi()
       setStatusBanner(
         locale === 'en'
-          ? `Booking #${bookingId} rescheduled via POST /api/bookings/${bookingId}/reschedule!`
-          : `Час бронювання #${bookingId} перенесено через POST /api/bookings/${bookingId}/reschedule!`,
+          ? `Booking time moved to ${rescheduleDate}, ${rescheduleTimeHm}.`
+          : `Час бронювання успішно перенесено на ${rescheduleDate} о ${rescheduleTimeHm}.`,
       )
     } catch (err) {
       setErrorBanner(err instanceof Error ? err.message : 'Помилка перенесення броні')
@@ -747,7 +694,7 @@ export function BookingWizardScreen({
           </div>
         </div>
 
-        {/* Видимий серверний таймер утримання місця на 10 хвилин (holdExpiresAt з API) */}
+        {/* Таймер утримання місця на 10 хвилин */}
         <div
           className={`mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-4 ${
             serverHeldBookings.length > 0
@@ -765,36 +712,24 @@ export function BookingWizardScreen({
               </div>
               <div className="mt-0.5 text-xs text-zinc-300">
                 {serverHeldBookings.length > 0
-                  ? `${t.holdTimerActiveDesc} (HOLD ID: ${serverHeldBookings
-                      .map((h) => h.id.slice(0, 8))
-                      .join(', ')} • ${serverHeldBookings
+                  ? `${t.holdTimerActiveDesc} ${serverHeldBookings
                       .map((h) => h.computerName)
-                      .join(', ')})`
+                      .join(', ')}`
                   : t.holdTimerIdleDesc}
               </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          {selectedPlaces.length > 0 && serverHeldBookings.length === 0 && (
             <button
               type="button"
-              disabled={isHoldingServer || selectedPlaces.length === 0}
+              disabled={isHoldingServer}
               onClick={handleCreateServerHold}
               className="cursor-pointer rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-amber-500 disabled:opacity-50"
             >
               {isHoldingServer ? t.holdingOnServerBtn : t.holdOnServerBtn}
             </button>
-
-            {serverHeldBookings.length > 0 && (
-              <button
-                type="button"
-                onClick={handleTestParallelConflict}
-                className="cursor-pointer rounded-xl border border-rose-500/40 bg-rose-500/15 px-3 py-2 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/25"
-              >
-                {t.testParallelConflictBtn}
-              </button>
-            )}
-          </div>
+          )}
         </div>
 
         {/* Індикатор 5 кроків майстра */}
@@ -956,13 +891,6 @@ export function BookingWizardScreen({
                   {slot}
                 </button>
               ))}
-              <button
-                type="button"
-                onClick={handleSetSlotUnderTwoHours}
-                className="cursor-pointer rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/20"
-              >
-                {t.testUnder2hBtn}
-              </button>
             </div>
 
             <div>
