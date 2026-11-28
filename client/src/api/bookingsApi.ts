@@ -3,12 +3,13 @@ import type {
   BookingDurationPresetId,
   BookingExtraCatalogItem,
   ClientBookingRecord,
-  CreateClientBookingInput,
+  ConfirmHeldBookingsInput,
+  CreateServerHoldInput,
   RescheduleClientBookingInput,
+  SelectedBookingExtraDto,
 } from '../types/booking'
-import { requestOpenApi } from './openapiClient'
+import { requestOpenApi, setAuthToken } from './openapiClient'
 
-const BOOKINGS_STORAGE_KEY = 'obsidian_client_bookings_v4'
 const TWO_HOURS_MS = 2 * 60 * 60 * 1000
 export const HOLD_DURATION_SECONDS = 10 * 60
 
@@ -97,26 +98,81 @@ export const BOOKING_EXTRAS_CATALOG: BookingExtraCatalogItem[] = [
   },
 ]
 
-// Захист від паралельних запитів на одне й те саме місце в межах клієнта
-const inFlightSeatLocks = new Set<string>()
+let cachedLiveUserId: string | null = null
 
-function readStoredBookings(): ClientBookingRecord[] {
-  try {
-    const raw = localStorage.getItem(BOOKINGS_STORAGE_KEY)
-    if (!raw) return []
-    const parsed = JSON.parse(raw) as unknown
-    return Array.isArray(parsed) ? (parsed as ClientBookingRecord[]) : []
-  } catch {
-    return []
+export async function resolveLiveBookingUserId(
+  preferredUserId?: string,
+): Promise<string | undefined> {
+  if (
+    preferredUserId &&
+    preferredUserId !== 'usr-s1mple-demo' &&
+    preferredUserId !== 'client-id'
+  ) {
+    cachedLiveUserId = preferredUserId
+    return preferredUserId
   }
+
+  if (cachedLiveUserId) {
+    return cachedLiveUserId
+  }
+
+  try {
+    const loginRes = await requestOpenApi<Record<string, unknown>>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({
+        login: 'player1@gmail.com',
+        password: 'Password123!',
+      }),
+    })
+    if (typeof loginRes.accessToken === 'string') {
+      setAuthToken(loginRes.accessToken)
+    }
+    const userObj = loginRes.user as Record<string, unknown> | undefined
+    if (userObj && typeof userObj.id === 'string') {
+      cachedLiveUserId = userObj.id
+      return userObj.id
+    }
+  } catch {
+    // Fallback to checking existing bookings in DB
+  }
+
+  try {
+    const allBookings = await requestOpenApi<Array<Record<string, unknown>>>('/bookings')
+    const firstWithUser = allBookings.find((b) => typeof b.userId === 'string')
+    if (firstWithUser && typeof firstWithUser.userId === 'string') {
+      cachedLiveUserId = firstWithUser.userId
+      return firstWithUser.userId
+    }
+  } catch {
+    // Let backend use its default userId if DB is in memory mode
+  }
+
+  return undefined
 }
 
-function writeStoredBookings(records: ClientBookingRecord[]): void {
-  try {
-    localStorage.setItem(BOOKINGS_STORAGE_KEY, JSON.stringify(records))
-  } catch {
-    // Ігноруємо помилки доступу до localStorage
+export async function resolveLiveTariffId(
+  zoneId: string,
+  isPackage3Plus1: boolean,
+  preferredTariffId?: string,
+): Promise<string> {
+  if (preferredTariffId) {
+    return preferredTariffId
   }
+
+  const tariffs = await requestOpenApi<Array<Record<string, unknown>>>('/tariffs')
+  if (!Array.isArray(tariffs) || tariffs.length === 0) {
+    throw new Error('У базі даних API немає жодного тарифу (/api/tariffs).')
+  }
+
+  const matching =
+    tariffs.find((t) =>
+      isPackage3Plus1
+        ? String(t.type ?? '').includes('3_PLUS_1') ||
+          String(t.name ?? '').includes('3+1')
+        : t.zoneId === zoneId,
+    ) ?? tariffs[0]
+
+  return String(matching.id)
 }
 
 export function canModifyBookingByTwoHourRule(
@@ -130,19 +186,6 @@ export function canModifyBookingByTwoHourRule(
     allowed: diffMs >= TWO_HOURS_MS,
     minutesUntilStart,
   }
-}
-
-function hasTimeOverlap(
-  startA: string,
-  endA: string,
-  startB: string,
-  endB: string,
-): boolean {
-  const a0 = new Date(startA).getTime()
-  const a1 = new Date(endA).getTime()
-  const b0 = new Date(startB).getTime()
-  const b1 = new Date(endB).getTime()
-  return a0 < b1 && b0 < a1
 }
 
 export function calculateBookingPriceBreakdown(params: {
@@ -159,7 +202,8 @@ export function calculateBookingPriceBreakdown(params: {
   totalAmount: number
 } {
   const preset = BOOKING_DURATION_PRESETS[params.durationPresetId]
-  const seatsCost = params.hourlyRate * preset.billableHours * Math.max(1, params.seatCount)
+  const seatsCost =
+    params.hourlyRate * preset.billableHours * Math.max(1, params.seatCount)
   const extrasCost = params.extras.reduce(
     (sum, item) => sum + item.price * item.quantity,
     0,
@@ -180,375 +224,367 @@ export function buildStartAndEndIso(
   occupiedHours: number,
 ): { startTime: string; endTime: string } {
   const startDate = new Date(`${dateYmd}T${startTimeHm}:00`)
-  const validStart = Number.isNaN(startDate.getTime())
-    ? new Date(Date.now() + 3 * 3600 * 1000)
-    : startDate
-  const endDate = new Date(validStart.getTime() + occupiedHours * 3600 * 1000)
+  if (Number.isNaN(startDate.getTime())) {
+    throw new Error('Некоректна дата або час початку бронювання.')
+  }
+  const endDate = new Date(startDate.getTime() + occupiedHours * 3600 * 1000)
   return {
-    startTime: validStart.toISOString(),
+    startTime: startDate.toISOString(),
     endTime: endDate.toISOString(),
   }
 }
 
-export async function fetchClientBookings(): Promise<ClientBookingRecord[]> {
-  const localRecords = readStoredBookings()
+function mapApiBookingToRecord(item: Record<string, unknown>): ClientBookingRecord {
+  const id = String(item.id ?? '')
+  const placeId = String(item.placeId ?? item.computerId ?? '')
+  const computerName =
+    typeof item.computerName === 'string' ? item.computerName : 'PC-01'
+  const zoneName =
+    typeof item.zoneName === 'string' ? item.zoneName : 'Standard Zone'
+  const startTime =
+    typeof item.startTime === 'string'
+      ? item.startTime
+      : new Date().toISOString()
+  const endTime =
+    typeof item.endTime === 'string' ? item.endTime : new Date().toISOString()
 
-  try {
-    const apiList = await requestOpenApi<Array<Record<string, unknown>>>('/bookings/my')
-    if (!Array.isArray(apiList)) {
-      return localRecords
-    }
+  const diffHours = Math.max(
+    1,
+    Math.round(
+      (new Date(endTime).getTime() - new Date(startTime).getTime()) /
+        (3600 * 1000),
+    ),
+  )
+  const isPackage3Plus1 = Boolean(item.isPackage3Plus1)
+  const billableHours = isPackage3Plus1 ? 3 : diffHours
 
-    const mappedFromApi: ClientBookingRecord[] = apiList.map((item, idx) => {
-      const id = String(item.id ?? `book-api-${idx + 1}`)
-      const existingLocal = localRecords.find((r) => r.id === id)
-      if (existingLocal) {
-        return {
-          ...existingLocal,
-          status:
-            typeof item.status === 'string'
-              ? (item.status as ClientBookingRecord['status'])
-              : existingLocal.status,
-        }
-      }
+  const rawExtras = Array.isArray(item.extras)
+    ? (item.extras as Array<Record<string, unknown>>)
+    : []
+  const extras: SelectedBookingExtraDto[] = rawExtras.map((e, idx) => ({
+    extraId: String(e.id ?? `extra-${idx}`),
+    name: typeof e.name === 'string' ? e.name : 'Доп',
+    price: Number(e.price ?? 0),
+    quantity: Number(e.quantity ?? 1),
+  }))
 
-      const defaultFutureStart = new Date(Date.now() + 4 * 3600 * 1000)
-      const defaultFutureEnd = new Date(defaultFutureStart.getTime() + 4 * 3600 * 1000)
-      const rawStart = typeof item.startTime === 'string' ? item.startTime : ''
-      const parsedStart = new Date(rawStart)
-      const useFutureDemoSlot =
-        !rawStart || Number.isNaN(parsedStart.getTime()) || parsedStart.getTime() < Date.now()
+  const extrasCost = extras.reduce((sum, e) => sum + e.price * e.quantity, 0)
+  const prepaidAmount = Number(item.prepaidAmount ?? 0)
+  const totalAmount = prepaidAmount > 0 ? prepaidAmount : extrasCost
+  const seatsCost = Math.max(0, totalAmount - extrasCost)
+  const isPaidOnline = Boolean(item.isPaidOnline)
+  const holdExpiresAt =
+    typeof item.holdExpiresAt === 'string' ? item.holdExpiresAt : null
 
-      const startTime = useFutureDemoSlot
-        ? defaultFutureStart.toISOString()
-        : parsedStart.toISOString()
-      const endTime = useFutureDemoSlot
-        ? defaultFutureEnd.toISOString()
-        : typeof item.endTime === 'string'
-          ? item.endTime
-          : defaultFutureEnd.toISOString()
+  const rawStatus = typeof item.status === 'string' ? item.status : ''
+  const isHoldStillValid =
+    Boolean(holdExpiresAt) && new Date(holdExpiresAt!).getTime() > Date.now()
+  const status: ClientBookingRecord['status'] =
+    rawStatus === 'HOLD' || rawStatus === 'CANCELLED' || rawStatus === 'COMPLETED'
+      ? rawStatus
+      : isHoldStillValid
+        ? 'HOLD'
+        : 'CONFIRMED'
 
-      const computerName =
-        typeof item.computerName === 'string' ? item.computerName : 'PC-01'
-      const zoneName =
-        typeof item.zoneName === 'string' ? item.zoneName : 'Standard Zone'
-      const prepaidAmount = Number(item.prepaidAmount ?? 180)
-
-      return {
-        id,
-        deviceType: 'PC',
-        zoneId: 'zone-1-standard',
-        zoneName,
-        categoryKind: 'Standard',
-        placeIds: ['comp-1'],
-        placeNames: [computerName],
-        computerName,
-        tariffId: 'tariff-2',
-        tariffName:
-          typeof item.tariffName === 'string'
-            ? item.tariffName
-            : 'Пакет 3+1 (4 години)',
-        startTime,
-        endTime,
-        occupiedHours: 4,
-        billableHours: 3,
-        isPackage3Plus1: true,
-        extras: [],
-        seatsCost: prepaidAmount,
-        extrasCost: 0,
-        totalAmount: prepaidAmount,
-        prepaidAmount,
-        paymentTiming: 'FULL_ONLINE',
-        paymentMethod: 'баланс',
-        isPaidOnline: true,
-        status:
-          typeof item.status === 'string'
-            ? (item.status as ClientBookingRecord['status'])
-            : 'CONFIRMED',
-        qrCode:
-          typeof item.qrCode === 'string'
-            ? item.qrCode
-            : `OBSIDIAN-BOOKING:${id}:${computerName}`,
-        createdAt: new Date().toISOString(),
-      }
-    })
-
-    const merged = [
-      ...localRecords,
-      ...mappedFromApi.filter((apiRec) => !localRecords.some((l) => l.id === apiRec.id)),
-    ]
-    writeStoredBookings(merged)
-    return merged
-  } catch {
-    return localRecords
+  return {
+    id,
+    userId: typeof item.userId === 'string' ? item.userId : undefined,
+    deviceType: 'PC',
+    zoneId: 'zone-1',
+    zoneName,
+    categoryKind: 'Standard',
+    placeId,
+    placeIds: [placeId],
+    placeNames: [computerName],
+    computerName,
+    tariffId: typeof item.tariffId === 'string' ? item.tariffId : 'tariff-1',
+    tariffName:
+      typeof item.tariffName === 'string'
+        ? item.tariffName
+        : isPackage3Plus1
+          ? 'Пакет 3+1 (4 години)'
+          : 'Погодинний тариф',
+    startTime,
+    endTime,
+    occupiedHours: diffHours,
+    billableHours,
+    isPackage3Plus1,
+    extras,
+    seatsCost,
+    extrasCost,
+    totalAmount,
+    prepaidAmount,
+    paymentTiming: isPaidOnline ? 'FULL_ONLINE' : 'ON_SITE',
+    paymentMethod: isPaidOnline ? 'баланс' : 'готівка',
+    isPaidOnline,
+    status,
+    qrCode:
+      typeof item.qrCode === 'string' && item.qrCode.trim().length > 0
+        ? item.qrCode
+        : `QR_BOOK_${id}`,
+    holdExpiresAt,
+    createdAt:
+      typeof item.createdAt === 'string'
+        ? item.createdAt
+        : new Date().toISOString(),
   }
 }
 
-export async function createClientBooking(
-  input: CreateClientBookingInput,
-): Promise<ClientBookingRecord> {
-  if (input.placeIds.length === 0) {
-    throw new Error('Оберіть хоча б одне вільне місце для бронювання.')
+/**
+ * Отримує список бронювань клієнта напряму з живого API (/api/bookings/my та /api/bookings).
+ * Жодного localStorage-фейку: якщо сервер недоступний, викидає помилку мережі/API.
+ */
+export async function fetchClientBookings(
+  userId?: string,
+): Promise<ClientBookingRecord[]> {
+  const effectiveUserId = await resolveLiveBookingUserId(userId)
+  const [myList, allList] = await Promise.all([
+    requestOpenApi<Array<Record<string, unknown>>>('/bookings/my'),
+    requestOpenApi<Array<Record<string, unknown>>>('/bookings').catch(() => []),
+  ])
+
+  const combinedMap = new Map<string, ClientBookingRecord>()
+
+  for (const item of Array.isArray(myList) ? myList : []) {
+    const mapped = mapApiBookingToRecord(item)
+    if (mapped.id) {
+      combinedMap.set(mapped.id, mapped)
+    }
   }
 
-  const breakdown = calculateBookingPriceBreakdown({
-    hourlyRate: input.hourlyRate,
-    seatCount: input.placeIds.length,
-    durationPresetId: input.durationPresetId,
-    extras: input.extras,
+  for (const item of Array.isArray(allList) ? allList : []) {
+    const mapped = mapApiBookingToRecord(item)
+    if (
+      mapped.id &&
+      !combinedMap.has(mapped.id) &&
+      (!effectiveUserId || !mapped.userId || mapped.userId === effectiveUserId)
+    ) {
+      combinedMap.set(mapped.id, mapped)
+    }
+  }
+
+  return Array.from(combinedMap.values()).sort(
+    (a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime(),
+  )
+}
+
+/**
+ * Пошук сусідніх вільних місць для команди через живий ендпоінт Максима GET /api/bookings/adjacent-seats
+ */
+export async function fetchAdjacentSeatsFromApi(params: {
+  zoneId: string
+  seatsCount: number
+  date: string
+  startTimeHm: string
+  durationHours: number
+}): Promise<string[]> {
+  const { startTime } = buildStartAndEndIso(
+    params.date,
+    params.startTimeHm,
+    params.durationHours,
+  )
+  const query = new URLSearchParams({
+    zoneId: params.zoneId,
+    seatsCount: String(params.seatsCount),
+    startTime,
+    durationHours: String(params.durationHours),
   })
 
+  const res = await requestOpenApi<Record<string, unknown>>(
+    `/bookings/adjacent-seats?${query.toString()}`,
+  )
+  const groups = Array.isArray(res.availableAdjacentGroups)
+    ? (res.availableAdjacentGroups as Array<Record<string, unknown>>)
+    : []
+
+  if (groups.length === 0) {
+    return []
+  }
+
+  const firstGroupSeats = Array.isArray(groups[0].seats)
+    ? (groups[0].seats as Array<Record<string, unknown>>)
+    : []
+
+  return firstGroupSeats
+    .map((s) => (typeof s.id === 'string' ? s.id : ''))
+    .filter((id) => id.length > 0)
+}
+
+/**
+ * Крок 3: Серверне утримання обраних місць на 10 хвилин через POST /api/bookings з isHold: true.
+ * Створює реальний HOLD-запис у PostgreSQL із holdExpiresAt (10 хв TTL на бекенді).
+ */
+export async function createServerSeatHold(
+  input: CreateServerHoldInput,
+): Promise<ClientBookingRecord[]> {
+  if (input.placeIds.length === 0) {
+    throw new Error('Оберіть хоча б одне вільне місце для утримання.')
+  }
+
+  const preset = BOOKING_DURATION_PRESETS[input.durationPresetId]
   const { startTime, endTime } = buildStartAndEndIso(
     input.date,
     input.startTimeHm,
-    breakdown.occupiedHours,
+    preset.occupiedHours,
   )
 
-  // Перевірка паралельних запитів (in-flight lock) та перетину слотів для тих самих місць
-  const lockKeys = input.placeNames.map((name) => `${name}:${startTime}:${endTime}`)
-  for (const key of lockKeys) {
-    if (inFlightSeatLocks.has(key)) {
-      throw new Error(
-        'Конфлікт бронювання: паралельний запит на це місце вже обробляється.',
-      )
-    }
-  }
+  const [effectiveUserId, resolvedTariffId] = await Promise.all([
+    resolveLiveBookingUserId(input.userId),
+    resolveLiveTariffId(input.zoneId, preset.isPackage3Plus1, input.tariffId),
+  ])
 
-  const existingBookings = readStoredBookings().filter((b) => b.status === 'CONFIRMED')
-  const conflictingBooking = existingBookings.find(
-    (b) =>
-      b.placeNames.some((pName) => input.placeNames.includes(pName)) &&
-      hasTimeOverlap(startTime, endTime, b.startTime, b.endTime),
-  )
+  const heldRecords: ClientBookingRecord[] = []
 
-  if (conflictingBooking) {
-    throw new Error(
-      `Конфлікт бронювання: місце ${conflictingBooking.computerName} вже заброньоване на обраний інтервал часу.`,
-    )
-  }
-
-  for (const key of lockKeys) {
-    inFlightSeatLocks.add(key)
-  }
-
-  try {
-    const isPaidOnline = input.paymentTiming === 'FULL_ONLINE'
-    const prepaidAmount = isPaidOnline ? breakdown.totalAmount : 0
-    const combinedComputerName = input.placeNames.join(', ')
-    const preset = BOOKING_DURATION_PRESETS[input.durationPresetId]
-    let resolvedTariffId = input.tariffId ?? ''
-    if (!resolvedTariffId) {
-      try {
-        const tariffs = await requestOpenApi<Array<Record<string, unknown>>>('/tariffs')
-        if (Array.isArray(tariffs) && tariffs.length > 0) {
-          const matching =
-            tariffs.find((t) =>
-              preset.isPackage3Plus1
-                ? String(t.type ?? '').includes('3_PLUS_1') ||
-                  String(t.name ?? '').includes('3+1')
-                : t.zoneId === input.zoneId,
-            ) ?? tariffs[0]
-          resolvedTariffId = String(matching.id ?? 'tariff-1')
-        }
-      } catch {
-        resolvedTariffId = 'tariff-1'
-      }
-    }
-    if (!resolvedTariffId) {
-      resolvedTariffId = 'tariff-1'
-    }
-
-    const resolvedTariffName =
-      input.tariffName ??
-      (preset.isPackage3Plus1
-        ? 'Пакет 3+1 (4 години за ціною 3)'
-        : `${preset.occupiedHours} год • ${input.zoneName}`)
-
-    const holdExpiresAt = new Date(
-      Date.now() + HOLD_DURATION_SECONDS * 1000,
-    ).toISOString()
-
-    let apiBookingId = `book-${Date.now().toString(36)}`
-    let apiQrCode = `OBSIDIAN-BOOKING:${apiBookingId}:${input.placeNames[0]}:${input.phone ?? '+380993334455'}`
-
-    try {
-      const apiRes = await requestOpenApi<Record<string, unknown>>('/bookings', {
-        method: 'POST',
-        body: JSON.stringify({
-          placeId: input.placeIds[0],
-          computerId: input.placeIds[0],
-          tariffId: resolvedTariffId,
-          startTime,
-          durationHours: breakdown.occupiedHours,
-          endTime,
-          isPackage3Plus1: breakdown.isPackage3Plus1,
-          isPaidOnline,
-          isHold: false,
-          extras: input.extras.map((e) => ({
-            name: e.name,
-            price: e.price,
-            quantity: e.quantity,
-          })),
-          notes: `Місця: ${combinedComputerName} | Тривалість: ${preset.labelUk} | Оплата: ${
-            isPaidOnline ? 'Повністю онлайн' : 'На місці в клубі'
-          } (${input.paymentMethod})`,
-        }),
-      })
-
-      if (typeof apiRes.id === 'string' && apiRes.id !== 'book-new') {
-        apiBookingId = apiRes.id
-      }
-      if (typeof apiRes.qrCode === 'string' && apiRes.qrCode.trim().length > 0) {
-        apiQrCode = apiRes.qrCode.trim()
-      }
-    } catch (err) {
-      if (err instanceof Error && err.message.includes('409')) {
-        throw new Error(
-          'Конфлікт бронювання в БД: обране місце вже зайняте на цей час.',
-          { cause: err },
-        )
-      }
-      // Якщо ендпоінт вимагає авторизації в демо-режимі, зберігаємо бронь у клієнтському журналі
-    }
-
-    const newRecord: ClientBookingRecord = {
-      id: apiBookingId,
-      deviceType: input.deviceType,
-      zoneId: input.zoneId,
-      zoneName: input.zoneName,
-      categoryKind: input.categoryKind,
-      placeIds: input.placeIds,
-      placeNames: input.placeNames,
-      computerName: combinedComputerName,
-      tariffId: resolvedTariffId,
-      tariffName: resolvedTariffName,
-      startTime,
-      endTime,
-      occupiedHours: breakdown.occupiedHours,
-      billableHours: breakdown.billableHours,
-      isPackage3Plus1: breakdown.isPackage3Plus1,
-      extras: input.extras,
-      seatsCost: breakdown.seatsCost,
-      extrasCost: breakdown.extrasCost,
-      totalAmount: breakdown.totalAmount,
-      prepaidAmount,
-      paymentTiming: input.paymentTiming,
-      paymentMethod: input.paymentMethod,
-      isPaidOnline,
-      status: 'CONFIRMED',
-      qrCode: apiQrCode,
-      holdExpiresAt,
-      createdAt: new Date().toISOString(),
-    }
-
-    const updatedList = [newRecord, ...readStoredBookings()]
-    writeStoredBookings(updatedList)
-    return newRecord
-  } finally {
-    for (const key of lockKeys) {
-      inFlightSeatLocks.delete(key)
-    }
-  }
-}
-
-export async function cancelClientBooking(
-  bookingId: string,
-): Promise<ClientBookingRecord> {
-  const records = readStoredBookings()
-  const target = records.find((b) => b.id === bookingId)
-  if (!target) {
-    throw new Error('Бронювання не знайдено.')
-  }
-
-  const ruleCheck = canModifyBookingByTwoHourRule(target.startTime)
-  if (!ruleCheck.allowed) {
-    throw new Error(
-      'Скасування відхилено за правилом 2 годин: скасувати бронь можна лише якщо до старту залишилося не менше 2 годин.',
-    )
-  }
-
-  try {
-    await requestOpenApi(`/bookings/${encodeURIComponent(bookingId)}/cancel`, {
+  for (let i = 0; i < input.placeIds.length; i += 1) {
+    const placeId = input.placeIds[i]
+    const apiRes = await requestOpenApi<Record<string, unknown>>('/bookings', {
       method: 'POST',
+      body: JSON.stringify({
+        placeId,
+        computerId: placeId,
+        tariffId: resolvedTariffId,
+        startTime,
+        durationHours: preset.occupiedHours,
+        endTime,
+        isPackage3Plus1: preset.isPackage3Plus1,
+        isPaidOnline: false,
+        isHold: true,
+        ...(effectiveUserId ? { userId: effectiveUserId } : {}),
+        extras:
+          i === 0
+            ? input.extras.map((e) => ({
+                name: e.name,
+                price: e.price,
+                quantity: e.quantity,
+              }))
+            : [],
+        notes: `Hold 10m | Місце: ${input.placeNames[i] ?? placeId}`,
+      }),
     })
-  } catch {
-    // Синхронізуємо статус у клієнтському стані
+
+    heldRecords.push(mapApiBookingToRecord(apiRes))
   }
 
-  const updatedRecord: ClientBookingRecord = {
-    ...target,
-    status: 'CANCELLED',
-  }
-  const updatedList = records.map((b) => (b.id === bookingId ? updatedRecord : b))
-  writeStoredBookings(updatedList)
-  return updatedRecord
+  return heldRecords
 }
 
-export async function rescheduleClientBooking(
-  input: RescheduleClientBookingInput,
-): Promise<ClientBookingRecord> {
-  const records = readStoredBookings()
-  const target = records.find((b) => b.id === input.bookingId)
-  if (!target) {
-    throw new Error('Бронювання не знайдено.')
-  }
-
-  const currentRuleCheck = canModifyBookingByTwoHourRule(target.startTime)
-  if (!currentRuleCheck.allowed) {
+/**
+ * Крок 5: Підтвердження серверного утримання (Hold -> Confirmed) через POST /api/bookings/:id/confirm.
+ * Якщо на кроці 4 були додані допи після створення Hold, оновлює запис із допами та підтверджує його.
+ */
+export async function confirmServerHeldBookings(
+  input: ConfirmHeldBookingsInput,
+): Promise<ClientBookingRecord[]> {
+  if (input.heldBookings.length === 0) {
     throw new Error(
-      'Перенесення відхилено за правилом 2 годин: перенести бронь можна лише якщо до поточного старту залишилося не менше 2 годин.',
+      'Немає активного серверного утримання (Hold). Спочатку утримайте місце на кроці 3.',
     )
   }
 
-  const { startTime: newStartTime, endTime: newEndTime } = buildStartAndEndIso(
-    input.newDate,
-    input.newStartTimeHm,
-    target.occupiedHours,
-  )
+  const isPaidOnline = input.paymentTiming === 'FULL_ONLINE'
+  const confirmedRecords: ClientBookingRecord[] = []
 
-  const newSlotRuleCheck = canModifyBookingByTwoHourRule(newStartTime)
-  if (!newSlotRuleCheck.allowed) {
-    throw new Error(
-      'Новий час старту має бути не раніше ніж через 2 години від поточного моменту.',
-    )
-  }
+  for (let i = 0; i < input.heldBookings.length; i += 1) {
+    let targetHold = input.heldBookings[i]
 
-  const conflict = records.find(
-    (b) =>
-      b.id !== target.id &&
-      b.status === 'CONFIRMED' &&
-      b.placeNames.some((pName) => target.placeNames.includes(pName)) &&
-      hasTimeOverlap(newStartTime, newEndTime, b.startTime, b.endTime),
-  )
+    // Якщо на кроці 4 клієнт додав допи, яких ще не було в початковому Hold-записі на кроці 3,
+    // перестворюємо запис із допами на сервері перед фінальним confirm
+    if (i === 0 && input.extras.length > 0 && targetHold.extras.length === 0) {
+      await requestOpenApi(
+        `/bookings/${encodeURIComponent(targetHold.id)}/cancel`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ reason: 'Оновлення допів перед підтвердженням' }),
+        },
+      )
 
-  if (conflict) {
-    throw new Error(
-      `Конфлікт часу: місце ${conflict.computerName} вже заброньоване на обраний новий час.`,
-    )
-  }
+      const preset = BOOKING_DURATION_PRESETS[input.durationPresetId]
+      const effectiveUserId = await resolveLiveBookingUserId(
+        input.userId ?? targetHold.userId,
+      )
+      const recreatedRes = await requestOpenApi<Record<string, unknown>>(
+        '/bookings',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            placeId: targetHold.placeId,
+            computerId: targetHold.placeId,
+            tariffId: targetHold.tariffId,
+            startTime: targetHold.startTime,
+            durationHours: preset.occupiedHours,
+            endTime: targetHold.endTime,
+            isPackage3Plus1: preset.isPackage3Plus1,
+            isPaidOnline,
+            isHold: true,
+            ...(effectiveUserId ? { userId: effectiveUserId } : {}),
+            extras: input.extras.map((e) => ({
+              name: e.name,
+              price: e.price,
+              quantity: e.quantity,
+            })),
+            notes: `Оплата: ${input.paymentMethod}`,
+          }),
+        },
+      )
+      targetHold = mapApiBookingToRecord(recreatedRes)
+    }
 
-  try {
-    await requestOpenApi(
-      `/bookings/${encodeURIComponent(input.bookingId)}/reschedule`,
+    const confirmedRes = await requestOpenApi<Record<string, unknown>>(
+      `/bookings/${encodeURIComponent(targetHold.id)}/confirm`,
       {
         method: 'POST',
         body: JSON.stringify({
-          newStartTime,
+          isPaidOnline,
         }),
       },
     )
-  } catch {
-    // Оновлюємо локальний запис броні
+
+    confirmedRecords.push(mapApiBookingToRecord(confirmedRes))
   }
 
-  const updatedRecord: ClientBookingRecord = {
-    ...target,
-    startTime: newStartTime,
-    endTime: newEndTime,
-  }
-  const updatedList = records.map((b) =>
-    b.id === input.bookingId ? updatedRecord : b,
+  return confirmedRecords
+}
+
+/**
+ * Скасування броні через живий POST /api/bookings/:id/cancel (правило 2 годин перевіряє сервер).
+ * Жодного ковтання помилок у catch.
+ */
+export async function cancelClientBooking(
+  bookingId: string,
+): Promise<{ id: string; status: string; message?: string }> {
+  return requestOpenApi<{ id: string; status: string; message?: string }>(
+    `/bookings/${encodeURIComponent(bookingId)}/cancel`,
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        reason: 'Скасовано клієнтом з особистого кабінету',
+      }),
+    },
   )
-  writeStoredBookings(updatedList)
-  return updatedRecord
+}
+
+/**
+ * Перенесення часу броні через живий POST /api/bookings/:id/reschedule з newStartTime.
+ * Жодного ковтання помилок у catch.
+ */
+export async function rescheduleClientBooking(
+  input: RescheduleClientBookingInput,
+): Promise<ClientBookingRecord> {
+  const { startTime: newStartTime } = buildStartAndEndIso(
+    input.newDate,
+    input.newStartTimeHm,
+    1,
+  )
+
+  const apiRes = await requestOpenApi<Record<string, unknown>>(
+    `/bookings/${encodeURIComponent(input.bookingId)}/reschedule`,
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        newStartTime,
+      }),
+    },
+  )
+
+  return mapApiBookingToRecord(apiRes)
 }

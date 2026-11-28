@@ -35,14 +35,16 @@ export interface SelectedBookingExtraDto {
 
 export type BookingPaymentTiming = 'FULL_ONLINE' | 'ON_SITE'
 
-export type ClientBookingStatus = 'CONFIRMED' | 'CANCELLED' | 'COMPLETED'
+export type ClientBookingStatus = 'HOLD' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED'
 
 export interface ClientBookingRecord {
   id: string
+  userId?: string
   deviceType: DeviceCategory
   zoneId: string
   zoneName: string
   categoryKind: ZoneCategoryKind
+  placeId: string
   placeIds: string[]
   placeNames: string[]
   computerName: string
@@ -63,11 +65,12 @@ export interface ClientBookingRecord {
   isPaidOnline: boolean
   status: ClientBookingStatus
   qrCode: string
-  holdExpiresAt?: string
+  holdExpiresAt: string | null
   createdAt: string
 }
 
-export interface CreateClientBookingInput {
+export interface CreateServerHoldInput {
+  userId?: string
   deviceType: DeviceCategory
   zoneId: string
   zoneName: string
@@ -76,15 +79,20 @@ export interface CreateClientBookingInput {
   placeNames: string[]
   hourlyRate: number
   tariffId?: string
-  tariffName?: string
   date: string
   startTimeHm: string
   durationPresetId: BookingDurationPresetId
   extras: SelectedBookingExtraDto[]
+}
+
+export interface ConfirmHeldBookingsInput {
+  heldBookings: ClientBookingRecord[]
+  extras: SelectedBookingExtraDto[]
   paymentTiming: BookingPaymentTiming
   paymentMethod: PaymentMethod
-  username?: string
-  phone?: string
+  hourlyRate: number
+  durationPresetId: BookingDurationPresetId
+  userId?: string
 }
 
 export interface RescheduleClientBookingInput {
