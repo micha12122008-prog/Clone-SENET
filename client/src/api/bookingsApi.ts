@@ -336,8 +336,28 @@ export async function createClientBooking(
     const prepaidAmount = isPaidOnline ? breakdown.totalAmount : 0
     const combinedComputerName = input.placeNames.join(', ')
     const preset = BOOKING_DURATION_PRESETS[input.durationPresetId]
-    const resolvedTariffId =
-      input.tariffId ?? (preset.isPackage3Plus1 ? 'tariff-2' : 'tariff-1')
+    let resolvedTariffId = input.tariffId ?? ''
+    if (!resolvedTariffId) {
+      try {
+        const tariffs = await requestOpenApi<Array<Record<string, unknown>>>('/tariffs')
+        if (Array.isArray(tariffs) && tariffs.length > 0) {
+          const matching =
+            tariffs.find((t) =>
+              preset.isPackage3Plus1
+                ? String(t.type ?? '').includes('3_PLUS_1') ||
+                  String(t.name ?? '').includes('3+1')
+                : t.zoneId === input.zoneId,
+            ) ?? tariffs[0]
+          resolvedTariffId = String(matching.id ?? 'tariff-1')
+        }
+      } catch {
+        resolvedTariffId = 'tariff-1'
+      }
+    }
+    if (!resolvedTariffId) {
+      resolvedTariffId = 'tariff-1'
+    }
+
     const resolvedTariffName =
       input.tariffName ??
       (preset.isPackage3Plus1
@@ -355,16 +375,15 @@ export async function createClientBooking(
       const apiRes = await requestOpenApi<Record<string, unknown>>('/bookings', {
         method: 'POST',
         body: JSON.stringify({
-          computerId: input.placeIds[0],
           placeId: input.placeIds[0],
-          adjacentPlaceIds: input.placeIds.slice(1),
+          computerId: input.placeIds[0],
           tariffId: resolvedTariffId,
           startTime,
+          durationHours: breakdown.occupiedHours,
           endTime,
           isPackage3Plus1: breakdown.isPackage3Plus1,
-          prepaidAmount,
           isPaidOnline,
-          paymentMethod: input.paymentMethod,
+          isHold: false,
           extras: input.extras.map((e) => ({
             name: e.name,
             price: e.price,
@@ -372,7 +391,7 @@ export async function createClientBooking(
           })),
           notes: `Місця: ${combinedComputerName} | Тривалість: ${preset.labelUk} | Оплата: ${
             isPaidOnline ? 'Повністю онлайн' : 'На місці в клубі'
-          }`,
+          } (${input.paymentMethod})`,
         }),
       })
 
@@ -509,13 +528,15 @@ export async function rescheduleClientBooking(
   }
 
   try {
-    await requestOpenApi(`/bookings/${encodeURIComponent(input.bookingId)}`, {
-      method: 'PATCH',
-      body: JSON.stringify({
-        startTime: newStartTime,
-        endTime: newEndTime,
-      }),
-    })
+    await requestOpenApi(
+      `/bookings/${encodeURIComponent(input.bookingId)}/reschedule`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          newStartTime,
+        }),
+      },
+    )
   } catch {
     // Оновлюємо локальний запис броні
   }
