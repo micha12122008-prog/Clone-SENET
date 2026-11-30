@@ -31,8 +31,43 @@
       "type": "string"
     },
     {
+      "key": "urgentBookingId",
+      "value": "",
+      "type": "string"
+    },
+    {
       "key": "testQrCode",
-      "value": "QR_BOOK_OBSIDIAN_VIP_01_TEST",
+      "value": "QR_BOOKING_OBSIDIAN_VIP_01_TEST",
+      "type": "string"
+    },
+    {
+      "key": "placePc01",
+      "value": "1e97d0d3-d4ed-4aef-bb58-8a14792a2ee9",
+      "type": "string"
+    },
+    {
+      "key": "placeVip01",
+      "value": "b3daa546-c189-4e01-a597-6a39b9a31495",
+      "type": "string"
+    },
+    {
+      "key": "tariffStandard",
+      "value": "9f1d91e1-4249-4234-920e-dd90f68d9253",
+      "type": "string"
+    },
+    {
+      "key": "tariffVip",
+      "value": "f679ff34-fb4a-4f48-993b-b4f9a025927f",
+      "type": "string"
+    },
+    {
+      "key": "tariff3Plus1",
+      "value": "737c288c-ebfb-424c-8769-1bf576f65656",
+      "type": "string"
+    },
+    {
+      "key": "zoneStandard",
+      "value": "2686c085-8af9-4daf-87c7-f1742e513753",
       "type": "string"
     }
   ],
@@ -155,14 +190,14 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"placeId\": \"comp-1\",\n  \"tariffId\": \"tariff-1\",\n  \"startTime\": \"2026-11-26T18:00:00.000Z\",\n  \"durationHours\": 2,\n  \"isPackage3Plus1\": false,\n  \"isPaidOnline\": true,\n  \"extras\": [\n    {\n      \"name\": \"Red Bull Energy Drink 0.25л\",\n      \"price\": 65.0,\n      \"quantity\": 2\n    },\n    {\n      \"name\": \"Клаб-сендвіч із куркою та сиром чеддер\",\n      \"price\": 120.0,\n      \"quantity\": 1\n    }\n  ],\n  \"notes\": \"Матч у CS2 прем'єр\"\n}"
+              "raw": "{\n  \"placeId\": \"1e97d0d3-d4ed-4aef-bb58-8a14792a2ee9\",\n  \"tariffId\": \"9f1d91e1-4249-4234-920e-dd90f68d9253\",\n  \"startTime\": \"2026-11-26T18:00:00.000Z\",\n  \"durationHours\": 2,\n  \"isPackage3Plus1\": false,\n  \"isPaidOnline\": true,\n  \"extras\": [\n    {\n      \"name\": \"Red Bull Energy Drink 0.25л\",\n      \"price\": 65.0,\n      \"quantity\": 2\n    },\n    {\n      \"name\": \"Клаб-сендвіч із куркою та сиром чеддер\",\n      \"price\": 120.0,\n      \"quantity\": 1\n    }\n  ],\n  \"notes\": \"Матч у CS2 прем'єр\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/bookings",
               "host": ["{{baseUrl}}"],
               "path": ["bookings"]
             },
-            "description": "Бронювання на 2 години за тарифом 60 грн/год + 2x65 грн Red Bull + 120 грн сендвіч = 370 грн."
+            "description": "Бронювання на 2 години за тарифом 60 грн/год + 2x65 грн Red Bull + 120 грн сендвіч = 370 грн. Автоматично зберігає testBookingId та testQrCode."
           }
         },
         {
@@ -175,14 +210,14 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"placeId\": \"comp-2\",\n  \"tariffId\": \"tariff-1\",\n  \"startTime\": \"2026-11-26T14:00:00.000Z\",\n  \"isPackage3Plus1\": true,\n  \"isPaidOnline\": false,\n  \"notes\": \"Пакет 3+1 (оплата на місці)\"\n}"
+              "raw": "{\n  \"placeId\": \"1e97d0d3-d4ed-4aef-bb58-8a14792a2ee9\",\n  \"tariffId\": \"737c288c-ebfb-424c-8769-1bf576f65656\",\n  \"startTime\": \"2026-11-26T10:00:00.000Z\",\n  \"isPackage3Plus1\": true,\n  \"isPaidOnline\": false,\n  \"notes\": \"Пакет 3+1 (оплата на місці)\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/bookings",
               "host": ["{{baseUrl}}"],
               "path": ["bookings"]
             },
-            "description": "Пакет 3+1: місце займається рівно на 4 години (14:00-18:00), до сплати 3 години (180 грн), без окремого гаманця годин."
+            "description": "Пакет 3+1: місце займається рівно на 4 години (10:00-14:00), до сплати 3 години (180 грн), без окремого гаманця годин."
           }
         },
         {
@@ -209,14 +244,14 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"placeId\": \"comp-5\",\n  \"tariffId\": \"tariff-1\",\n  \"startTime\": \"2026-11-26T20:00:00.000Z\",\n  \"durationHours\": 1,\n  \"isHold\": true\n}"
+              "raw": "{\n  \"placeId\": \"b3daa546-c189-4e01-a597-6a39b9a31495\",\n  \"tariffId\": \"f679ff34-fb4a-4f48-993b-b4f9a025927f\",\n  \"startTime\": \"2026-11-26T20:00:00.000Z\",\n  \"durationHours\": 1,\n  \"isHold\": true\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/bookings",
               "host": ["{{baseUrl}}"],
               "path": ["bookings"]
             },
-            "description": "Створює бронь у статусі HOLD з holdExpiresAt = now + 10 хв. Транзакція фінішується миттєво."
+            "description": "Створює бронь у статусі HOLD з holdExpiresAt = now + 10 хв на VIP-місце. Транзакція фінішується миттєво. Зберігає testHoldBookingId."
           }
         },
         {
@@ -249,14 +284,14 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"placeId\": \"comp-1\",\n  \"tariffId\": \"tariff-1\",\n  \"startTime\": \"2026-11-26T18:30:00.000Z\",\n  \"durationHours\": 1\n}"
+              "raw": "{\n  \"placeId\": \"1e97d0d3-d4ed-4aef-bb58-8a14792a2ee9\",\n  \"tariffId\": \"9f1d91e1-4249-4234-920e-dd90f68d9253\",\n  \"startTime\": \"2026-11-26T18:30:00.000Z\",\n  \"durationHours\": 1\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/bookings",
               "host": ["{{baseUrl}}"],
               "path": ["bookings"]
             },
-            "description": "Спроба забронювати comp-1 на 18:30 (перетин із першою бронею 18:00-20:00). Повертає 409 Conflict через PostgreSQL-транзакцію."
+            "description": "Спроба забронювати PC-01 на 18:30 (перетин із першою бронею 18:00-20:00). Повертає 409 Conflict через PostgreSQL FOR UPDATE блокування місця."
           }
         }
       ]
@@ -298,14 +333,14 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"placeId\": \"comp-6\",\n  \"tariffId\": \"tariff-1\",\n  \"startTime\": \"{{soonTime}}\",\n  \"durationHours\": 1\n}"
+              "raw": "{\n  \"placeId\": \"b3daa546-c189-4e01-a597-6a39b9a31495\",\n  \"tariffId\": \"f679ff34-fb4a-4f48-993b-b4f9a025927f\",\n  \"startTime\": \"{{soonTime}}\",\n  \"durationHours\": 1\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/bookings",
               "host": ["{{baseUrl}}"],
               "path": ["bookings"]
             },
-            "description": "Створює бронь, до початку якої залишилася лише 1 година (< 2 годин)."
+            "description": "Створює бронь на VIP-01, до початку якої залишилася лише 1 година (< 2 годин)."
           }
         },
         {
@@ -417,10 +452,10 @@
               "host": ["{{baseUrl}}"],
               "path": ["bookings", "check-in"],
               "query": [
-                { "key": "phone", "value": "+380993334455" }
+                { "key": "phone", "value": "%2B380993334455" }
               ]
             },
-            "description": "Пошук картки броні за номером телефону клієнта."
+            "description": "Пошук картки броні за номером телефону клієнта (+380993334455)."
           }
         }
       ]
@@ -433,11 +468,11 @@
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/bookings/adjacent-seats?zoneId=zone-1-standard&seatsCount=2&startTime=2026-11-28T18:00:00.000Z&durationHours=2",
+              "raw": "{{baseUrl}}/bookings/adjacent-seats?zoneId=2686c085-8af9-4daf-87c7-f1742e513753&seatsCount=2&startTime=2026-11-28T18:00:00.000Z&durationHours=2",
               "host": ["{{baseUrl}}"],
               "path": ["bookings", "adjacent-seats"],
               "query": [
-                { "key": "zoneId", "value": "zone-1-standard" },
+                { "key": "zoneId", "value": "2686c085-8af9-4daf-87c7-f1742e513753" },
                 { "key": "seatsCount", "value": "2" },
                 { "key": "startTime", "value": "2026-11-28T18:00:00.000Z" },
                 { "key": "durationHours", "value": "2" }

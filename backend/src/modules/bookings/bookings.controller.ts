@@ -9,6 +9,7 @@ import {
   Post,
   Query,
   Req,
+  UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -20,6 +21,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { BookingsService } from './bookings.service';
 import {
   AdjacentSeatsQueryDto,
@@ -79,13 +81,18 @@ export class BookingsController {
   }
 
   @Get('my')
+  @UseGuards(JwtAuthGuard)
   @ApiOperation({
     summary: 'Список бронювань поточного користувача (для клієнтського кабінету)',
     description: 'Повертає активні та минулі бронювання авторизованого гравця.',
   })
   @ApiResponse({ status: 200, description: 'Список бронювань користувача' })
+  @ApiResponse({ status: 401, description: 'Необхідна авторизація: відсутній або недійсний JWT токен' })
   getMyBookings(@CurrentUser() user?: any) {
-    const userId = user?.id || user?.userId || 'player-uuid-1a2b-3c4d-5e6f-7a8b9c0d1e2f';
+    const userId = user?.id || user?.userId;
+    if (!userId) {
+      throw new UnauthorizedException('Необхідна авторизація: відсутній JWT токен користувача');
+    }
     return this.bookingsService.getMyBookings(userId);
   }
 
@@ -118,15 +125,20 @@ export class BookingsController {
   }
 
   @Post()
+  @UseGuards(JwtAuthGuard)
   @ApiOperation({
     summary: 'Створення бронювання (клієнтський майстер або створення із залу адміном)',
     description: 'Підтримує тривалість 1/2/3 години, пакет «3+1» (4 години за ціною 3), додаткові послуги (extras), утримання місця на 10 хвилин (isHold) та атомарний захист від double-booking через транзакцію PostgreSQL.',
   })
   @ApiResponse({ status: 201, description: 'Бронювання успішно створено або заблоковано на 10 хвилин утримання' })
+  @ApiResponse({ status: 401, description: 'Необхідна авторизація: відсутній або недійсний JWT токен' })
   @ApiResponse({ status: 409, description: 'Конфлікт: місце вже заброньоване на обраний інтервал' })
   @ApiResponse({ status: 400, description: 'Помилка валідації або місце на ремонті' })
   createBooking(@Body() dto: CreateBookingDto, @CurrentUser() user?: any) {
-    const currentUserId = user?.id || user?.userId;
+    const currentUserId = user?.id || user?.userId || dto.userId;
+    if (!currentUserId) {
+      throw new UnauthorizedException('Необхідна авторизація: користувач не визначений');
+    }
     return this.bookingsService.create(dto, currentUserId);
   }
 
@@ -177,5 +189,20 @@ export class BookingsController {
   ) {
     const currentUserId = user?.id || user?.userId;
     return this.bookingsService.reschedule(id, dto, currentUserId);
+  }
+
+  @Patch(':id')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Перенесення часу бронювання (Client UI Patch)',
+    description: 'Синонім для перенесення часу бронювання за контрактом клієнтського застосунку.',
+  })
+  rescheduleBookingPatch(
+    @Param('id') id: string,
+    @Body() body: { startTime: string; endTime?: string },
+    @CurrentUser() user?: any,
+  ) {
+    const currentUserId = user?.id || user?.userId;
+    return this.bookingsService.reschedule(id, { newStartTime: body.startTime }, currentUserId);
   }
 }

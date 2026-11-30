@@ -155,6 +155,43 @@ describe('Bookings API Week 4 Integration E2E', () => {
       expect(conflictRes.body.success).toBe(false);
       expect(conflictRes.body.messages[0]).toContain('вже заброньоване');
     });
+
+    it('два одночасні паралельні POST запити (Promise.all) на одне місце дають рівно одну бронь (201) та один конфлікт (409)', async () => {
+      const startTime = new Date(Date.now() + 3600 * 1000 * 35).toISOString();
+      const payload = {
+        placeId: 'comp-5',
+        tariffId: 'tariff-1',
+        startTime,
+        durationHours: 2,
+      };
+
+      const [res1, res2] = await Promise.all([
+        request(app.getHttpServer())
+          .post('/api/bookings')
+          .set('Authorization', `Bearer ${clientToken}`)
+          .send(payload),
+        request(app.getHttpServer())
+          .post('/api/bookings')
+          .set('Authorization', `Bearer ${clientToken}`)
+          .send(payload),
+      ]);
+
+      const statuses = [res1.status, res2.status].sort();
+      expect(statuses).toEqual([201, 409]);
+    });
+
+    it('створення броні без JWT токена повинно відхилятися з кодом 401 Unauthorized', async () => {
+      const startTime = new Date(Date.now() + 3600 * 1000 * 50).toISOString();
+      await request(app.getHttpServer())
+        .post('/api/bookings')
+        .send({
+          placeId: 'comp-1',
+          tariffId: 'tariff-1',
+          startTime,
+          durationHours: 2,
+        })
+        .expect(401);
+    });
   });
 
   describe('4. Утримання місця на 10 хвилин (Hold TTL)', () => {
@@ -368,6 +405,12 @@ describe('Bookings API Week 4 Integration E2E', () => {
 
       expect(res.body.success).toBe(true);
       expect(Array.isArray(res.body.data)).toBe(true);
+    });
+
+    it('GET /api/bookings/my без JWT токена повинен повертати 401 Unauthorized', async () => {
+      await request(app.getHttpServer())
+        .get('/api/bookings/my')
+        .expect(401);
     });
   });
 });

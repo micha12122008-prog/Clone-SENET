@@ -124,6 +124,16 @@ async function main() {
     },
   });
 
+  const zoneBootcamp = await prisma.zone.create({
+    data: {
+      name: 'Bootcamp 5x5',
+      description: 'Ізольована звукоізольована кімната для турнірних команд',
+      deviceType: DeviceType.PC,
+      baseHourlyRate: 75.0,
+      colorHex: '#10B981',
+    },
+  });
+
   const zonePs = await prisma.zone.create({
     data: {
       name: 'PlayStation 5 Lounge',
@@ -133,7 +143,17 @@ async function main() {
       colorHex: '#F59E0B',
     },
   });
-  console.log('✅ Created Zones');
+
+  const zoneVr = await prisma.zone.create({
+    data: {
+      name: 'VR / SIM Racing PRO',
+      description: 'VR-шоломи Meta Quest 3, кермо Fanatec, динамічні платформи',
+      deviceType: DeviceType.VR,
+      baseHourlyRate: 120.0,
+      colorHex: '#EC4899',
+    },
+  });
+  console.log('✅ Created 5 Zones');
 
   // 5. Місця
   const place1 = await prisma.place.create({
@@ -153,14 +173,14 @@ async function main() {
   const place2 = await prisma.place.create({
     data: {
       number: 2,
-      name: 'VIP-01',
-      zoneId: zoneVip.id,
+      name: 'PC-02',
+      zoneId: zoneStandard.id,
       status: PlaceStatus.FREE,
-      coordinateX: 400,
+      coordinateX: 180,
       coordinateY: 100,
       row: 1,
       col: 2,
-      specs: { cpu: 'i9-14900KF', gpu: 'RTX 4090 24GB', ram: '32GB' },
+      specs: { cpu: 'i5-13400F', gpu: 'RTX 4060 Ti', ram: '16GB' },
     },
   });
 
@@ -170,14 +190,84 @@ async function main() {
       name: 'PC-03',
       zoneId: zoneStandard.id,
       status: PlaceStatus.MAINTENANCE,
-      coordinateX: 180,
+      coordinateX: 260,
       coordinateY: 100,
       row: 1,
       col: 3,
       specs: { cpu: 'i5-13400F', gpu: 'RTX 4060 Ti', ram: '16GB' },
     },
   });
-  console.log('✅ Created Places');
+
+  const place4 = await prisma.place.create({
+    data: {
+      number: 4,
+      name: 'PC-04',
+      zoneId: zoneStandard.id,
+      status: PlaceStatus.FREE,
+      coordinateX: 340,
+      coordinateY: 100,
+      row: 1,
+      col: 4,
+      specs: { cpu: 'i5-13400F', gpu: 'RTX 4060 Ti', ram: '16GB' },
+    },
+  });
+
+  const place5 = await prisma.place.create({
+    data: {
+      number: 5,
+      name: 'VIP-01',
+      zoneId: zoneVip.id,
+      status: PlaceStatus.FREE,
+      coordinateX: 420,
+      coordinateY: 100,
+      row: 1,
+      col: 1,
+      specs: { cpu: 'i9-14900KF', gpu: 'RTX 4090 24GB', ram: '32GB' },
+    },
+  });
+
+  const place6 = await prisma.place.create({
+    data: {
+      number: 6,
+      name: 'VIP-02',
+      zoneId: zoneVip.id,
+      status: PlaceStatus.FREE,
+      coordinateX: 500,
+      coordinateY: 100,
+      row: 1,
+      col: 2,
+      specs: { cpu: 'i9-14900KF', gpu: 'RTX 4090 24GB', ram: '32GB' },
+    },
+  });
+
+  const place7 = await prisma.place.create({
+    data: {
+      number: 7,
+      name: 'BC-01',
+      zoneId: zoneBootcamp.id,
+      status: PlaceStatus.FREE,
+      coordinateX: 580,
+      coordinateY: 100,
+      row: 1,
+      col: 1,
+      specs: { cpu: 'i7-14700K', gpu: 'RTX 4070 Ti', ram: '32GB' },
+    },
+  });
+
+  const place8 = await prisma.place.create({
+    data: {
+      number: 8,
+      name: 'PS-01',
+      zoneId: zonePs.id,
+      status: PlaceStatus.FREE,
+      coordinateX: 660,
+      coordinateY: 100,
+      row: 1,
+      col: 1,
+      specs: { console: 'PlayStation 5', display: '4K OLED 65"' },
+    },
+  });
+  console.log('✅ Created 8 Places');
 
   // 6. Ремонти
   await prisma.repair.create({
@@ -221,13 +311,35 @@ async function main() {
       description: 'Купуй 3 години, 4-та в подарунок',
     },
   });
+
+  const tariffBootcamp = await prisma.tariff.create({
+    data: {
+      name: '1 Година Bootcamp',
+      type: TariffType.HOURLY,
+      zoneId: zoneBootcamp.id,
+      price: 75.0,
+      durationMinutes: 60,
+      description: 'Турнірний тариф Bootcamp',
+    },
+  });
+
+  const tariffPs = await prisma.tariff.create({
+    data: {
+      name: '1 Година PlayStation 5',
+      type: TariffType.HOURLY,
+      zoneId: zonePs.id,
+      price: 80.0,
+      durationMinutes: 60,
+      description: 'Тариф для PlayStation 5 Lounge',
+    },
+  });
   console.log('✅ Created Tariffs');
 
   // 8. Бронювання та допи
   const booking = await prisma.booking.create({
     data: {
       userId: player1.id,
-      placeId: place2.id,
+      placeId: place5.id,
       tariffId: tariffVip.id,
       startTime: new Date(Date.now() + 3600 * 1000 * 2),
       endTime: new Date(Date.now() + 3600 * 1000 * 5),

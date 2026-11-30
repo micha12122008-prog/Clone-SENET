@@ -53,15 +53,39 @@ describe('BookingsController Unit Tests', () => {
     expect(Array.isArray(res.slots)).toBe(true);
   });
 
-  it('createBooking повинен успішно створювати нову бронь', async () => {
+  it('createBooking повинен успішно створювати нову бронь для авторизованого користувача', async () => {
     const now = new Date(Date.now() + 3600 * 1000 * 100);
-    const res = await controller.createBooking({
-      placeId: 'comp-1',
-      tariffId: 'tariff-1',
-      startTime: now.toISOString(),
-      durationHours: 2,
-    });
+    const res = await controller.createBooking(
+      {
+        placeId: 'comp-1',
+        tariffId: 'tariff-1',
+        startTime: now.toISOString(),
+        durationHours: 2,
+      },
+      { id: 'user-unit-test' },
+    );
     expect(res.id).toBeDefined();
     expect(res.prepaidAmount).toBe(120.0);
+  });
+
+  it('createBooking без авторизації повинен викидати UnauthorizedException', async () => {
+    const now = new Date(Date.now() + 3600 * 1000 * 100);
+    expect(() =>
+      controller.createBooking({
+        placeId: 'comp-1',
+        tariffId: 'tariff-1',
+        startTime: now.toISOString(),
+        durationHours: 2,
+      }),
+    ).toThrow();
+  });
+
+  it('getMyBookings без авторизації повинен викидати UnauthorizedException', async () => {
+    expect(() => controller.getMyBookings()).toThrow();
+  });
+
+  it('getMyBookings для авторизованого гравця повертає список', async () => {
+    const res = await controller.getMyBookings({ id: 'e48bd3f2-7426-4926-ad41-fc582619b1a0' });
+    expect(Array.isArray(res)).toBe(true);
   });
 });
