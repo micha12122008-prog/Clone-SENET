@@ -41,6 +41,7 @@ interface BookingWizardScreenProps {
   initialPlaceId?: string | null
   onBackToHome: () => void
   onOpenCatalog: () => void
+  onBalanceDelta?: (deltaAmount: number) => void
 }
 
 const DEVICE_TYPES: DeviceCategory[] = ['PC', 'PS', 'VR']
@@ -231,6 +232,7 @@ export function BookingWizardScreen({
   initialPlaceId = null,
   onBackToHome,
   onOpenCatalog,
+  onBalanceDelta,
 }: BookingWizardScreenProps) {
   const t = WIZARD_TEXT[locale]
 
@@ -595,6 +597,15 @@ export function BookingWizardScreen({
 
       setServerHeldBookings([])
       setHoldSecondsLeft(0)
+      if (paymentTiming === 'FULL_ONLINE' && paymentMethod === 'баланс') {
+        const totalDeducted = confirmedList.reduce(
+          (sum, b) => sum + b.totalAmount,
+          0,
+        )
+        if (totalDeducted > 0) {
+          onBalanceDelta?.(-totalDeducted)
+        }
+      }
       await refreshBookingsFromApi()
 
       setStatusBanner(
@@ -614,11 +625,21 @@ export function BookingWizardScreen({
   const handleCancelBooking = async (bookingId: string) => {
     setErrorBanner(null)
     setStatusBanner(null)
+    const cancelledTarget = bookings.find((b) => b.id === bookingId)
     try {
       const res = await cancelClientBooking(bookingId)
       if (serverHeldBookings.some((h) => h.id === bookingId)) {
         setServerHeldBookings([])
         setHoldSecondsLeft(0)
+      }
+      const refund =
+        typeof res.refundedAmount === 'number'
+          ? res.refundedAmount
+          : cancelledTarget?.isPaidOnline
+            ? cancelledTarget.prepaidAmount
+            : 0
+      if (refund > 0 && cancelledTarget?.isPaidOnline) {
+        onBalanceDelta?.(refund)
       }
       await refreshBookingsFromApi()
       setStatusBanner(

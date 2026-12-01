@@ -8,7 +8,7 @@ import type {
   RescheduleClientBookingInput,
   SelectedBookingExtraDto,
 } from '../types/booking'
-import { requestOpenApi, setAuthToken } from './openapiClient'
+import { getAuthToken, requestOpenApi } from './openapiClient'
 
 const TWO_HOURS_MS = 2 * 60 * 60 * 1000
 export const HOLD_DURATION_SECONDS = 10 * 60
@@ -98,53 +98,19 @@ export const BOOKING_EXTRAS_CATALOG: BookingExtraCatalogItem[] = [
   },
 ]
 
-let cachedLiveUserId: string | null = null
-
 export async function resolveLiveBookingUserId(
   preferredUserId?: string,
 ): Promise<string | undefined> {
+  if (!getAuthToken()) {
+    throw new Error('Необхідна авторизація: увійдіть в обліковий запис.')
+  }
+
   if (
     preferredUserId &&
     preferredUserId !== 'usr-s1mple-demo' &&
     preferredUserId !== 'client-id'
   ) {
-    cachedLiveUserId = preferredUserId
     return preferredUserId
-  }
-
-  if (cachedLiveUserId) {
-    return cachedLiveUserId
-  }
-
-  try {
-    const loginRes = await requestOpenApi<Record<string, unknown>>('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({
-        login: 'player1@gmail.com',
-        password: 'Password123!',
-      }),
-    })
-    if (typeof loginRes.accessToken === 'string') {
-      setAuthToken(loginRes.accessToken)
-    }
-    const userObj = loginRes.user as Record<string, unknown> | undefined
-    if (userObj && typeof userObj.id === 'string') {
-      cachedLiveUserId = userObj.id
-      return userObj.id
-    }
-  } catch {
-    // Fallback to checking existing bookings in DB
-  }
-
-  try {
-    const allBookings = await requestOpenApi<Array<Record<string, unknown>>>('/bookings')
-    const firstWithUser = allBookings.find((b) => typeof b.userId === 'string')
-    if (firstWithUser && typeof firstWithUser.userId === 'string') {
-      cachedLiveUserId = firstWithUser.userId
-      return firstWithUser.userId
-    }
-  } catch {
-    // Let backend use its default userId if DB is in memory mode
   }
 
   return undefined
@@ -551,8 +517,18 @@ export async function confirmServerHeldBookings(
  */
 export async function cancelClientBooking(
   bookingId: string,
-): Promise<{ id: string; status: string; message?: string }> {
-  return requestOpenApi<{ id: string; status: string; message?: string }>(
+): Promise<{
+  id: string
+  status: string
+  refundedAmount?: number
+  message?: string
+}> {
+  return requestOpenApi<{
+    id: string
+    status: string
+    refundedAmount?: number
+    message?: string
+  }>(
     `/bookings/${encodeURIComponent(bookingId)}/cancel`,
     {
       method: 'POST',
