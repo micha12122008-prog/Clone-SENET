@@ -24,6 +24,12 @@ export const queryKeys = {
         list: (filter: BookingsFilter) => ["bookings", "list", filter] as const,
         checkIn: (lookup: CheckInLookup | null) => ["bookings", "check-in", lookup] as const,
     },
+    sessions: {
+        all: ["sessions"] as const,
+        active: () => ["sessions", "active"] as const,
+        journal: () => ["sessions", "journal"] as const,
+        receipt: (sessionId: string | null) => ["sessions", "receipt", sessionId] as const,
+    },
     clients: {
         all: ["clients"] as const,
         search: (search: string) => ["clients", "search", search] as const,
