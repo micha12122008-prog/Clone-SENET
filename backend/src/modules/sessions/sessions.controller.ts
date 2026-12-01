@@ -1,148 +1,190 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ChangePcDto, CreateReviewDto, ExtendSessionDto, QrCheckInDto, StartSessionDto } from './dto/sessions.dto';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  UnauthorizedException,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiParam,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+import { UserRole } from '@prisma/client';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import {
+  ChangePcDto,
+  CreateReviewDto,
+  ExtendSessionDto,
+  QrCheckInDto,
+  StartSessionDto,
+  StopSessionDto,
+} from './dto/sessions.dto';
+import { SessionsService } from './sessions.service';
 
 @ApiTags('Sessions')
 @ApiBearerAuth('JWT-auth')
+@UseGuards(JwtAuthGuard)
 @Controller('sessions')
 export class SessionsController {
+  constructor(private readonly sessionsService: SessionsService) {}
+
   @Get()
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN)
   @ApiOperation({ summary: 'Журнал усіх сесій клубу (історія + поточні)' })
   getSessions() {
-    return [
-      {
-        id: 'sess-1',
-        computerName: 'VIP-01',
-        username: 's1mple_pro',
-        tariffName: 'VIP 1 Година OLED 240Hz',
-        status: 'ACTIVE',
-        startTime: '2026-10-25T11:00:00.000Z',
-        durationMinutes: 45,
-        currentCost: 82.5,
-      },
-      {
-        id: 'sess-0',
-        computerName: 'PC-01',
-        username: 'b1t_clutch',
-        tariffName: '3 Години Пакет Standard',
-        status: 'FINISHED',
-        startTime: '2026-10-25T08:00:00.000Z',
-        actualEndTime: '2026-10-25T11:00:00.000Z',
-        durationMinutes: 180,
-        totalCost: 150.0,
-      },
-    ];
+    return this.sessionsService.findAll();
   }
 
   @Get('active')
-  @ApiOperation({ summary: 'Список усіх активних сесій просто зараз (для адмінки та інтерактивної карти залу)' })
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({
+    summary:
+      'Список усіх активних сесій просто зараз (для екрана зони та карти залу)',
+  })
   getActiveSessions() {
-    return [
-      {
-        id: 'sess-1',
-        computerId: 'comp-vip-1',
-        computerNumber: 7,
-        computerName: 'VIP-01',
-        username: 's1mple_pro',
-        status: 'ACTIVE',
-        startTime: '2026-10-25T11:00:00.000Z',
-        durationMinutes: 45,
-        currentCost: 82.5,
-        remainingMinutes: 15,
-      },
-    ];
+    return this.sessionsService.findActive();
   }
 
   @Get('my-active')
-  @ApiOperation({ summary: 'Інформація про активну сесію поточного гравця (для оверлею на моніторі або в мобілці)' })
-  getMyActiveSession() {
-    return {
-      id: 'sess-1',
-      computerName: 'VIP-01',
-      zoneName: 'VIP OLED 240Hz',
-      tariffName: 'VIP 1 Година OLED 240Hz',
-      startTime: '2026-10-25T11:00:00.000Z',
-      durationMinutes: 45,
-      currentCost: 82.5,
-      remainingMinutes: 15,
-    };
+  @ApiOperation({
+    summary:
+      'Жива сесія поточного гравця (номер місця, зал, тариф, таймер та поточна вартість)',
+  })
+  getMyActiveSession(@CurrentUser() user?: any) {
+    const userId = user?.id || user?.userId;
+    if (!userId) {
+      throw new UnauthorizedException('Необхідна авторизація');
+    }
+    return this.sessionsService.findMyActive(userId);
   }
 
   @Post('check-in')
-  @ApiOperation({ summary: 'Чек-ін на ресепшені клубу: сканування QR-коду гостя або пошук за телефоном' })
-  @ApiResponse({ status: 200, description: 'Чек-ін успішно виконано, сесію запущено' })
-  checkIn(@Body() dto: QrCheckInDto) {
-    return {
-      success: true,
-      client: {
-        username: 's1mple_pro',
-        phone: dto.phone || '+380993334455',
-        balance: 450.0,
-      },
-      booking: {
-        stationName: 'VIP-01',
-        zone: 'VIP OLED 240Hz',
-        tariff: 'VIP 1 Година OLED 240Hz',
-        isPaidOnline: true,
-      },
-      message: 'QR підтверджено. Комп’ютер активовано. Приємної гри!',
-    };
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({
+    summary:
+      'Запуск сесії з броні (чек-ін за QR-кодом, bookingId або номером телефону)',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Чек-ін виконано, сесію запущено, місце переведено в статус «зайнято»',
+  })
+  checkIn(@Body() dto: QrCheckInDto, @CurrentUser() user?: any) {
+    const adminId = user?.id || user?.userId;
+    return this.sessionsService.checkInFromBooking(dto, adminId);
   }
 
   @Post('start')
-  @ApiOperation({ summary: 'Ручний запуск нової ігрової сесії адміністратором (клієнт + ПК/станція + тариф)' })
-  startSession(@Body() dto: StartSessionDto) {
-    return {
-      sessionId: 'sess-new',
-      computerId: dto.computerId,
-      status: 'ACTIVE',
-      startTime: new Date().toISOString(),
-      message: 'Сесію успішно розпочато. Комп’ютер активовано.',
-    };
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({
+    summary:
+      'Ручний запуск нової ігрової сесії адміністратором (місце + тариф + клієнт)',
+  })
+  startSession(@Body() dto: StartSessionDto, @CurrentUser() user?: any) {
+    const adminId = user?.id || user?.userId;
+    return this.sessionsService.startSession(dto, adminId);
+  }
+
+  @Post(':id/pause')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({
+    summary: 'Пауза сесії (заморожує залишок часу та нарахування вартості)',
+  })
+  @ApiParam({ name: 'id', description: 'ID активної сесії' })
+  pauseSession(@Param('id') id: string) {
+    return this.sessionsService.pauseSession(id);
+  }
+
+  @Post(':id/resume')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({
+    summary: 'Зняття сесії з паузи (відновлює таймер та зсуває plannedEndTime)',
+  })
+  @ApiParam({ name: 'id', description: 'ID сесії на паузі' })
+  resumeSession(@Param('id') id: string) {
+    return this.sessionsService.resumeSession(id);
   }
 
   @Post(':id/stop')
-  @ApiOperation({ summary: 'Штатне або примусове завершення сесії з розрахунком суми' })
-  stopSession(@Param('id') id: string) {
-    return {
-      sessionId: id,
-      status: 'FINISHED',
-      totalCost: 110.0,
-      durationMinutes: 60,
-      actualEndTime: new Date().toISOString(),
-      message: 'Сесію завершено. Станцію звільнено. Кошти списано.',
-    };
+  @ApiOperation({
+    summary:
+      'Штатне або дострокове завершення сесії (списує кошти, звільняє місце)',
+  })
+  @ApiParam({ name: 'id', description: 'ID активної сесії' })
+  stopSession(
+    @Param('id') id: string,
+    @Body() dto: StopSessionDto,
+    @CurrentUser() user?: any,
+  ) {
+    const userId = user?.id || user?.userId;
+    if (!userId) {
+      throw new UnauthorizedException('Необхідна авторизація');
+    }
+    return this.sessionsService.stopSession(id, dto || {}, {
+      id: userId,
+      role: user?.role || UserRole.CLIENT,
+    });
   }
 
   @Post(':id/extend')
-  @ApiOperation({ summary: 'Продовження сесії (докуповування часу гравцем або адміном)' })
-  extendSession(@Param('id') id: string, @Body() dto: ExtendSessionDto) {
-    return {
-      sessionId: id,
-      addedMinutes: dto.additionalMinutes,
-      message: `Сесію продовжено на ${dto.additionalMinutes} хв`,
-    };
+  @ApiOperation({
+    summary: 'Продовження сесії (додавання часу клієнтом або адміністратором)',
+  })
+  @ApiParam({ name: 'id', description: 'ID активної сесії' })
+  extendSession(
+    @Param('id') id: string,
+    @Body() dto: ExtendSessionDto,
+    @CurrentUser() user?: any,
+  ) {
+    const userId = user?.id || user?.userId;
+    if (!userId) {
+      throw new UnauthorizedException('Необхідна авторизація');
+    }
+    return this.sessionsService.extendSession(id, dto, {
+      id: userId,
+      role: user?.role || UserRole.CLIENT,
+    });
   }
 
   @Post(':id/relocate')
-  @ApiOperation({ summary: 'Функція «Пересадити»: перенесення сесії клієнта на інший вільний ПК без втрати часу' })
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({
+    summary:
+      'Функція «Пересадити»: перенесення сесії на інше вільне місце без втрати часу',
+  })
+  @ApiParam({ name: 'id', description: 'ID активної сесії' })
   relocate(@Param('id') id: string, @Body() dto: ChangePcDto) {
-    return {
-      sessionId: id,
-      oldComputerName: 'PC-02',
-      newComputerId: dto.newComputerId,
-      message: 'Гравця успішно пересаджено на нову станцію. Попередній ПК розблоковано.',
-    };
+    return this.sessionsService.relocateSession(id, dto);
   }
 
   @Post(':id/review')
-  @ApiOperation({ summary: 'Оцінити візит після завершення сесії (1-5 зірок + відгук)' })
-  createReview(@Param('id') id: string, @Body() dto: CreateReviewDto) {
-    return {
-      sessionId: id,
-      rating: dto.rating,
-      comment: dto.comment,
-      message: 'Дякуємо за ваш відгук! Бонуси за оцінку нараховано на баланс.',
-    };
+  @ApiOperation({
+    summary: 'Оцінити візит після завершення сесії (1–5 зірок + відгук)',
+  })
+  @ApiParam({ name: 'id', description: 'ID завершеної сесії' })
+  createReview(
+    @Param('id') id: string,
+    @Body() dto: CreateReviewDto,
+    @CurrentUser() user?: any,
+  ) {
+    const userId = user?.id || user?.userId;
+    if (!userId) {
+      throw new UnauthorizedException('Необхідна авторизація');
+    }
+    return this.sessionsService.createReview(id, userId, dto);
   }
 }
