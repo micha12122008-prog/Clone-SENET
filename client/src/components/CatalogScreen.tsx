@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { fetchCatalogSnapshot } from '../api/clubClientApi'
 import {
+  OCCUPANCY_POLL_INTERVAL_MS,
+  subscribeToSessionEvents,
+} from '../api/sessionsApi'
+import {
   localizeDynamicText,
   localizePlaceStatus,
 } from '../i18n/localizeDynamicText'
@@ -15,6 +19,7 @@ import { PLACE_STATUSES, type PlaceStatus } from '../types/openapi'
 
 interface CatalogScreenProps {
   locale?: ShellLocale
+  isAuthenticated?: boolean
   onBackToHome: () => void
   onBookPlace?: (zoneId: string, placeId?: string) => void
 }
@@ -70,7 +75,7 @@ const CATALOG_TEXT = {
     noPlacesMatch:
       'У цій зоні наразі немає місць з обраним статусом у базі API (адміністратор може додати їх у панелі керування).',
     staticNote:
-      'Статус місць зчитано з живого API (/api/zones та /api/computers) в момент відкриття сторінки (без WebSocket — живе оновлення буде на тижні 5).',
+      'Зайнятість та статуси місць оновлюються автоматично в реальному часі без перезавантаження сторінки.',
   },
   en: {
     aria: 'OBSIDIAN PC CLUB Zones & Seats Catalog',
@@ -107,7 +112,7 @@ const CATALOG_TEXT = {
     noPlacesMatch:
       'No seats with the selected status in this zone in the live API yet (the admin can add them in the Admin panel).',
     staticNote:
-      'Seat statuses are read from the live API (/api/zones & /api/computers) upon opening the page (no WebSocket in Week 3 — live occupancy arrives in Week 5).',
+      'Seat occupancy and statuses update automatically in real time without reloading the page.',
   },
 } as const
 
@@ -217,6 +222,7 @@ const EMPTY_CATEGORY_TEMPLATES: Record<ZoneCategoryKind, CatalogZoneDto> = {
 
 export function CatalogScreen({
   locale = 'uk',
+  isAuthenticated = false,
   onBackToHome,
   onBookPlace,
 }: CatalogScreenProps) {
@@ -237,14 +243,23 @@ export function CatalogScreen({
 
   useEffect(() => {
     let mounted = true
-    fetchCatalogSnapshot().then((data) => {
-      if (mounted) {
-        setSnapshot(data)
-        setIsLoading(false)
-      }
-    })
+    const refreshOccupancy = () => {
+      fetchCatalogSnapshot().then((data) => {
+        if (mounted) {
+          setSnapshot(data)
+          setIsLoading(false)
+        }
+      })
+    }
+
+    refreshOccupancy()
+    const pollId = window.setInterval(refreshOccupancy, OCCUPANCY_POLL_INTERVAL_MS)
+    const unsubscribeWs = subscribeToSessionEvents(refreshOccupancy)
+
     return () => {
       mounted = false
+      window.clearInterval(pollId)
+      unsubscribeWs()
     }
   }, [])
 
@@ -715,9 +730,19 @@ export function CatalogScreen({
                     <button
                       type="button"
                       onClick={() => onBookPlace(place.zoneId, place.id)}
-                      className="cursor-pointer rounded-xl bg-violet-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-violet-500"
+                      className={`cursor-pointer rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                        isAuthenticated
+                          ? 'bg-violet-600 text-white hover:bg-violet-500'
+                          : 'border border-zinc-700 bg-zinc-800 text-zinc-200 hover:bg-zinc-700'
+                      }`}
                     >
-                      {locale === 'en' ? 'Book Seat →' : 'Забронювати →'}
+                      {isAuthenticated
+                        ? locale === 'en'
+                          ? 'Book Seat →'
+                          : 'Забронювати →'
+                        : locale === 'en'
+                          ? 'Sign in to book →'
+                          : 'Увійти для бронювання →'}
                     </button>
                   ) : place.note ? (
                     <span className="truncate text-[11px] font-medium text-amber-300">
