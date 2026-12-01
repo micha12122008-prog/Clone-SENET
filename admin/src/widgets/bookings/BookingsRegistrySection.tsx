@@ -4,17 +4,11 @@ import { useBookings } from "../../hooks/bookings/bookings.hooks";
 import { useZones } from "../../hooks/zones/zones.hooks";
 import type { Booking } from "../../services/bookings/bookings.types";
 import { SectionHeader } from "../zones/SectionHeader";
-import { BOOKING_STATUS_LABEL, BOOKING_STATUS_TONE, formatDateTime, formatUah } from "./bookings.labels";
-
-const todayLocal = () => {
-    const d = new Date();
-    const pad = (n: number) => String(n).padStart(2, "0");
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-};
+import { BOOKING_STATUS_LABEL, BOOKING_STATUS_TONE, formatDateTime, formatUah, todayLocalDate } from "./bookings.labels";
 
 //Reservation registry for a specific date: to view newly created reservations and obtain a token for check-in
 export function BookingsRegistrySection({ onFindCheckIn }: { onFindCheckIn: (token: string) => void }) {
-    const [date, setDate] = useState(todayLocal);
+    const [date, setDate] = useState(todayLocalDate);
     const [zoneId, setZoneId] = useState("");
 
     const zonesQuery = useZones();

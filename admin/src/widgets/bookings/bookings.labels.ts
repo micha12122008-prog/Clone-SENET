@@ -30,6 +30,13 @@ export const isPackageTariff = (tariff: Tariff) => tariff.type === "PACKAGE_3_PL
 //Parser: value of <input type="datetime-local"> ("2026-11-25T18:00", local time) -> ISO 8601 for API
 export const localInputToIso = (value: string): string => new Date(value).toISOString();
 
+//Today in the format of <input type="date"> and of the `date` filter of the bookings API (local date)
+export function todayLocalDate(): string {
+    const d = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 //Start of the next full hour for the default value, in datetime-local format
 export function nextHourLocalInput(): string {
     const date = new Date();
