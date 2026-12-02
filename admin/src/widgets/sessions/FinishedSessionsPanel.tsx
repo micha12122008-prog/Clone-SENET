@@ -7,7 +7,7 @@ import { formatDateTime, formatUah, sessionClientLabel, sessionCost } from "./se
 const LAST_COUNT = 20;
 
 //Last finished sessions: the receipt can be opened again for print or CSV
-//[BLIND-W5] The journal stub has no place id, so this list is not filtered by the zone
+//The journal has no zoneId (only zoneName), so this list is not filtered by the zone
 export function FinishedSessionsPanel({ onOpenReceipt }: { onOpenReceipt: (sessionId: string) => void }) {
     const query = useFinishedSessions();
 
@@ -20,10 +20,7 @@ export function FinishedSessionsPanel({ onOpenReceipt }: { onOpenReceipt: (sessi
         {
             key: "cost",
             header: "Сума",
-            render: (s) => {
-                const cost = sessionCost(s);
-                return cost === undefined ? "—" : formatUah(cost);
-            },
+            render: (s) => formatUah(sessionCost(s)),
         },
         {
             key: "actions",

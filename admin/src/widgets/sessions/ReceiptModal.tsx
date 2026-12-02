@@ -1,8 +1,7 @@
 import { Button, Modal, QueryState } from "../../ui";
 import { useSessionReceipt } from "../../hooks/sessions/sessions.hooks";
 import type { SessionReceipt } from "../../services/sessions/sessions.types";
-import { downloadReceiptCsv, printReceipt, receiptLines, receiptMeta } from "./receipt.export";
-import { formatUah } from "./sessions.labels";
+import { downloadReceiptCsv, formatReceiptAmount, printReceipt, receiptAmounts, receiptMeta } from "./receipt.export";
 
 function ReceiptView({ receipt }: { receipt: SessionReceipt }) {
     return (
@@ -16,29 +15,17 @@ function ReceiptView({ receipt }: { receipt: SessionReceipt }) {
                 ))}
             </dl>
 
-            <table className="w-full">
-                <thead>
-                    <tr className="text-left text-gray-500">
-                        <th className="py-1 font-medium">Позиція</th>
-                        <th className="py-1 text-right font-medium">К-сть</th>
-                        <th className="py-1 text-right font-medium">Сума</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {receiptLines(receipt).map((line, index) => (
-                        <tr key={`${line.title}-${index}`}>
-                            <td className="py-1 text-gray-900">{line.title}</td>
-                            <td className="py-1 text-right text-gray-900">{line.quantity}</td>
-                            <td className="py-1 text-right text-gray-900">{formatUah(line.amount)}</td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-
-            <p className="flex justify-between border-t border-gray-200 pt-3 text-base font-semibold text-gray-900">
-                <span>Разом</span>
-                <span>{formatUah(receipt.totalCost)}</span>
-            </p>
+            <dl className="border-t border-gray-200 pt-3">
+                {receiptAmounts(receipt).map((row) => (
+                    <div
+                        key={row.label}
+                        className={`flex justify-between gap-4 py-1 ${row.isTotal ? "text-base font-semibold text-gray-900" : "text-gray-700"}`}
+                    >
+                        <dt>{row.label}</dt>
+                        <dd>{formatReceiptAmount(row.amount)}</dd>
+                    </div>
+                ))}
+            </dl>
             <p className="text-xs text-gray-500">Нефіскальний чек: фіскального принтера немає.</p>
         </article>
     );

@@ -28,43 +28,29 @@ export const MAX_EXTEND_MINUTES = 720;
 
 export const GUEST_LABEL = "Гість";
 
-export const sessionClientLabel = (session: Session): string =>
-    session.clientName || session.username || GUEST_LABEL;
+//For a guest session the backend sends username "Гість" itself
+export const sessionClientLabel = (session: Session): string => session.username || GUEST_LABEL;
 
-//[BLIND-W5] The stub reports the pause only through `status`; the week 5 backend is expected to send `isPaused` as well
-export const isSessionPaused = (session: Session): boolean => session.status === "PAUSED" || session.isPaused === true;
+export const isSessionPaused = (session: Session): boolean => session.isPaused;
 
-//A balance payment is possible only for a session with a registered client
-export const hasClient = (session: Session): boolean => Boolean(session.userId || session.username);
+//A balance payment is possible only for a session with a registered client (guest: userId is null, but username is still "Гість")
+export const hasClient = (session: Session): boolean => session.userId !== null;
 
 export interface SessionClock {
     elapsedSec: number;
     remainingSec: number | null;//null — the planned end is unknown
 }
 
-//The only place that calculates the timer. `nowMs` comes from useNow, so the function itself is pure.
-//Paused session: the clock stands at the moment of the pause (pausedAt), it does not depend on `nowMs`.
-//[BLIND-W5] Assumptions about the week 5 backend: `pausedDurationSec` is the sum of the finished pauses, `pausedAt` is the start of the current one,
-//`plannedEndTime` is NOT moved by the pause (remaining = planned length − played time). If the backend moves plannedEndTime, change only `remainingSec` below.
-export function sessionClock(session: Session, nowMs: number): SessionClock {
-    const startMs = new Date(session.startTime).getTime();
-    const pausedBeforeSec = session.pausedDurationSec ?? 0;
+//The only place that calculates the timer. The server snapshot (elapsedSeconds / remainingSeconds) is frozen while the session is paused;
+//for a running session the seconds that passed since the snapshot was loaded (`snapshotAtMs`) are added locally.
+//That way the clock does not depend on the difference between the browser and the server time.
+export function sessionClock(session: Session, nowMs: number, snapshotAtMs: number): SessionClock {
+    const passedSec = isSessionPaused(session) ? 0 : Math.max(0, Math.floor((nowMs - snapshotAtMs) / 1000));
 
-    let elapsedSec: number;
-    if (!isSessionPaused(session)) {
-        elapsedSec = (nowMs - startMs) / 1000 - pausedBeforeSec;
-    } else if (session.pausedAt) {
-        elapsedSec = (new Date(session.pausedAt).getTime() - startMs) / 1000 - pausedBeforeSec;
-    } else {
-        elapsedSec = session.durationMinutes * 60;//no pause moment — we trust the server snapshot
-    }
-    elapsedSec = Math.max(0, Math.floor(elapsedSec));
-
-    const remainingSec = session.plannedEndTime
-        ? Math.max(0, Math.floor((new Date(session.plannedEndTime).getTime() - startMs) / 1000 - elapsedSec))
-        : null;
-
-    return { elapsedSec, remainingSec };
+    return {
+        elapsedSec: session.elapsedSeconds + passedSec,
+        remainingSec: session.plannedEndTime ? Math.max(0, session.remainingSeconds - passedSec) : null,
+    };
 }
 
 //3725 -> "1:02:05"
@@ -75,5 +61,5 @@ export function formatClock(totalSec: number): string {
     return `${hours}:${pad(minutes)}:${pad(totalSec % 60)}`;
 }
 
-//The cost always comes from the server: the active session has `currentCost`, the finished one — `totalCost`
-export const sessionCost = (session: Session): number | undefined => session.currentCost ?? session.totalCost;
+//The cost always comes from the server: the finished session has `totalCost`, the active one — `currentCost`
+export const sessionCost = (session: Session): number => session.totalCost ?? session.currentCost;

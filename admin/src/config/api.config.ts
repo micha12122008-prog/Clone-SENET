@@ -20,16 +20,14 @@ export const bookingCheckInUrl = () => "/bookings/check-in";
 //Searching for a client for a booking from the floor (ADMIN role is required)
 export const usersUrl = () => "/users";
 
-//week 5: sessions and cashier
-//[BLIND-W5] Marker convention: every "[BLIND-W5]" comment in admin/src marks code written WITHOUT a real backend (it is still a week 4 stub there)
-//Exists at the backend only as a mock(hard code):
+//week 5: sessions and cashier (SessionsController + PaymentsController of the backend)
 export const sessionsUrl = () => "/sessions";//journal: active + finished
 export const activeSessionsUrl = () => "/sessions/active";
-export const sessionStartUrl = () => "/sessions/start";
+export const sessionCheckInUrl = () => "/sessions/check-in";//start of the session from the booking
 export const sessionStopUrl = (id: string) => `/sessions/${id}/stop`;
-export const sessionExtendUrl = (id: string) => `/sessions/${id}/extend`;
-export const sessionRelocateUrl = (id: string) => `/sessions/${id}/relocate`;
-//[BLIND-W5] Do not exist at the backend:
 export const sessionPauseUrl = (id: string) => `/sessions/${id}/pause`;
 export const sessionResumeUrl = (id: string) => `/sessions/${id}/resume`;
-export const sessionReceiptUrl = (id: string) => `/sessions/${id}/receipt`;
+export const sessionExtendUrl = (id: string) => `/sessions/${id}/extend`;
+export const sessionRelocateUrl = (id: string) => `/sessions/${id}/relocate`;
+//The receipt lives in the payments module, not in sessions
+export const receiptUrl = (sessionId: string) => `/payments/receipt/${sessionId}`;
