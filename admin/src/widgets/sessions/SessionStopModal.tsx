@@ -66,7 +66,7 @@ export function SessionStopModal({ session, onClose, onStopped }: SessionStopMod
 
                 <p className="text-sm text-gray-700">
                     Клієнт: {sessionClientLabel(session)}. До списання за даними сервера:{" "}
-                    <strong>{cost === undefined ? "—" : formatUah(cost)}</strong>. Після завершення місце звільниться, а чек
+                    <strong>{formatUah(cost)}</strong>. Після завершення місце звільниться, а чек
                     можна буде надрукувати.
                 </p>
 

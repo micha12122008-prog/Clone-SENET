@@ -8,15 +8,7 @@ import { SessionClockCell } from "./SessionClockCell";
 import { SessionExtendModal } from "./SessionExtendModal";
 import { SessionRelocateModal } from "./SessionRelocateModal";
 import { SessionStopModal } from "./SessionStopModal";
-import {
-    SESSION_STATUS_LABEL,
-    SESSION_STATUS_TONE,
-    errorText,
-    formatUah,
-    isSessionPaused,
-    sessionClientLabel,
-    sessionCost,
-} from "./sessions.labels";
+import { SESSION_STATUS_LABEL,  SESSION_STATUS_TONE,  errorText,  formatUah,  isSessionPaused,  sessionClientLabel,  sessionCost } from "./sessions.labels";
 
 type ModalKind = "stop" | "extend" | "relocate";
 
@@ -41,7 +33,7 @@ export function ActiveSessionsPanel({ zoneId, onOpenReceipt }: ActiveSessionsPan
     //The zone filter: the zone comes either with the session or from its place
     const zoneByPlace = new Map((placesQuery.data ?? []).map((place): [string, string] => [place.id, place.zoneId]));
     const inZone = (session: Session) =>
-        !zoneId || (session.zoneId ?? (session.computerId ? zoneByPlace.get(session.computerId) : undefined)) === zoneId;
+        !zoneId || (session.zoneId ?? zoneByPlace.get(session.computerId)) === zoneId;
 
     const togglePause = (session: Session) => {
         setActionError(null);
@@ -64,15 +56,12 @@ export function ActiveSessionsPanel({ zoneId, onOpenReceipt }: ActiveSessionsPan
                 return <StatusBadge tone={SESSION_STATUS_TONE[status] ?? "neutral"}>{SESSION_STATUS_LABEL[status] ?? status}</StatusBadge>;
             },
         },
-        { key: "elapsed", header: "Минуло", render: (s) => <SessionClockCell session={s} field="elapsed" /> },
-        { key: "remaining", header: "Залишок", render: (s) => <SessionClockCell session={s} field="remaining" /> },
+        { key: "elapsed", header: "Минуло", render: (s) => <SessionClockCell session={s} field="elapsed" snapshotAtMs={query.dataUpdatedAt} /> },
+        { key: "remaining", header: "Залишок", render: (s) => <SessionClockCell session={s} field="remaining" snapshotAtMs={query.dataUpdatedAt} /> },
         {
             key: "cost",
             header: "Вартість",
-            render: (s) => {
-                const cost = sessionCost(s);
-                return cost === undefined ? "—" : formatUah(cost);
-            },
+            render: (s) => formatUah(sessionCost(s)),
         },
         {
             key: "actions",

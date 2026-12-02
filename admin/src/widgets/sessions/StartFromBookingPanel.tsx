@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Button, QueryState, StatusBadge, Table, type Column } from "../../ui";
 import { useBookings } from "../../hooks/bookings/bookings.hooks";
-import { useActiveSessions, useStartSession } from "../../hooks/sessions/sessions.hooks";
+import { useSessionsJournal, useStartSessionFromBooking } from "../../hooks/sessions/sessions.hooks";
 import type { Booking } from "../../services/bookings/bookings.types";
 import { todayLocalDate } from "../bookings/bookings.labels";
 import { ActionError, SectionHeader } from "../zones/SectionHeader";
@@ -13,23 +13,15 @@ export function StartFromBookingPanel({ zoneId }: { zoneId: string }) {
     const [actionError, setActionError] = useState<string | null>(null);
 
     const query = useBookings({ date, zoneId: zoneId || undefined, status: "CONFIRMED" });
-    const activeQuery = useActiveSessions();
-    const start = useStartSession();
+    const journalQuery = useSessionsJournal();
+    const start = useStartSessionFromBooking();
 
-    //[BLIND-W5] `bookingId` in the active session is expected from the week 5 backend; until then no booking is hidden here
-    const startedBookingIds = new Set((activeQuery.data ?? []).map((s) => s.bookingId).filter(Boolean));
+    //Only the journal has `bookingId`: a booking that already has a session cannot be started again (the backend answers 409)
+    const startedBookingIds = new Set((journalQuery.data ?? []).map((s) => s.bookingId).filter(Boolean));
 
     const handleStart = (booking: Booking) => {
         setActionError(null);
-        start.mutate(
-            {
-                bookingId: booking.id,
-                computerId: booking.placeId,
-                tariffId: booking.tariffId,
-                userId: booking.userId,
-            },
-            { onError: (e) => setActionError(errorText(e)) },
-        );
+        start.mutate(booking.id, { onError: (e) => setActionError(errorText(e)) });
     };
 
     const columns: Column<Booking>[] = [
@@ -51,11 +43,7 @@ export function StartFromBookingPanel({ zoneId }: { zoneId: string }) {
             header: "",
             className: "text-right",
             render: (b) => (
-                <Button
-                    size="sm"
-                    loading={start.isPending && start.variables?.bookingId === b.id}
-                    onClick={() => handleStart(b)}
-                >
+                <Button size="sm" loading={start.isPending && start.variables === b.id} onClick={() => handleStart(b)}>
                     Старт
                 </Button>
             ),
