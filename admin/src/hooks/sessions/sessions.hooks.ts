@@ -3,7 +3,6 @@ import { SessionsService } from "../../services/sessions/sessions.service";
 import type {
     ExtendSessionInput,
     RelocateSessionInput,
-    StartSessionInput,
     StopSessionInput,
 } from "../../services/sessions/sessions.types";
 import { queryKeys } from "../queryKeys";
@@ -17,6 +16,14 @@ export function useActiveSessions() {
         queryKey: queryKeys.sessions.active(),
         queryFn: () => SessionsService.listActive(),
         refetchInterval: ACTIVE_POLL_MS,
+    });
+}
+
+//The whole journal (active + finished): it is the only list that has `bookingId`
+export function useSessionsJournal() {
+    return useQuery({
+        queryKey: queryKeys.sessions.journal(),
+        queryFn: () => SessionsService.listJournal(),
     });
 }
 
@@ -44,10 +51,11 @@ function useInvalidateSessionDependants() {
         ]);
 }
 
-export function useStartSession() {
+//Start of the session from the booking (check-in on the backend)
+export function useStartSessionFromBooking() {
     const invalidate = useInvalidateSessionDependants();
     return useMutation({
-        mutationFn: (input: StartSessionInput) => SessionsService.start(input),
+        mutationFn: (bookingId: string) => SessionsService.checkIn({ bookingId }),
         onSuccess: invalidate,
     });
 }
@@ -97,7 +105,6 @@ export function useRelocateSession() {
 }
 
 //The receipt of a finished session does not change, so it is cached for a few minutes
-//[BLIND-W5] GET /sessions/:id/receipt does not exist at the backend yet
 export function useSessionReceipt(sessionId: string | null) {
     return useQuery({
         queryKey: queryKeys.sessions.receipt(sessionId),

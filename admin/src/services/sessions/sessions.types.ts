@@ -1,53 +1,46 @@
 //Week 5
-//Corresponds to SessionsController on the backend (module sessions), which is still a mock stub at the week 4 status.
+//Corresponds to SessionsController and PaymentsController (receipt) of the backend.
 
 export type SessionStatus = "ACTIVE" | "PAUSED" | "FINISHED";
 
-//Payment method of the session. Enum PaymentMethod from schema.prisma: cash, card (only a mark, no acquiring), balance.
-//[BLIND-W5] The backend may send/accept Ukrainian values ("готівка" | "картка" | "баланс") like it does for the place status.
-//If so — only the mapping in sessions.service.ts (toApiMethod / fromApiMethod) must change, the screens stay as they are.
+//Payment method of the session: the backend sends and accepts the enum keys (CARD is only a mark, there is no acquiring)
 export type PaymentMethod = "CASH" | "CARD" | "BALANCE";
 
 //The shape of GET /sessions/active and GET /sessions (journal).
-//Fields without a note exist in the current backend stub.
-//[BLIND-W5] Fields marked "blind" are expected from the week 5 backend (they exist in the Session table, but the stub does not return them).
+//The metrics (elapsedSeconds, remainingSeconds, currentCost) are calculated by the server and are frozen while the session is paused.
 export interface Session {
     id: string;
-    computerId?: string;//place id (journal stub has no such field)
+    userId: string | null;//null — guest session
+    username: string;//the backend puts "Гість" here for a guest
+    computerId: string;//place id
+    computerNumber: number;
     computerName: string;
-    computerNumber?: number;
-    zoneId?: string;//blind
-    zoneName?: string;//blind
-    userId?: string | null;//blind
-    username?: string | null;
-    clientName?: string | null;//blind
-    tariffName?: string;
-    bookingId?: string | null;//blind: used to hide bookings with an already started session
-    status: SessionStatus;//blind: "PAUSED"
+    zoneId?: string;//only in /sessions/active
+    zoneName: string;
+    tariffId: string;
+    tariffName: string;
+    bookingId?: string | null;//only in the journal /sessions
+    status: SessionStatus;
+    isActive: boolean;
+    isPaused: boolean;
     startTime: string;
-    plannedEndTime?: string | null;//blind
-    actualEndTime?: string;
-    isPaused?: boolean;//blind
-    pausedAt?: string | null;//blind
-    pausedDurationSec?: number;//blind: total paused seconds before the current pause
-    durationMinutes: number;
-    remainingMinutes?: number;
-    currentCost?: number;//the server is the only source of the cost: it must not grow while the session is paused
-    totalCost?: number;
+    plannedEndTime: string | null;//the backend moves it forward when the session is resumed
+    actualEndTime?: string | null;//only in the journal
+    totalCost?: number;//only in the journal
+    elapsedSeconds: number;//played time without pauses
+    remainingSeconds: number;
+    remainingMinutes: number;
+    activeDurationMinutes: number;
+    pausedDurationSec: number;
+    currentCost: number;
 }
 
-//POST /sessions/start. Start of the session from the booking.
-//[BLIND-W5] The stub StartSessionDto has computerId, tariffId, userId, but NO bookingId, and the global ValidationPipe uses
-//forbidNonWhitelisted — until the week 5 backend arrives this request is rejected with 400 because of `bookingId`.
-export interface StartSessionInput {
+//POST /sessions/check-in: the session starts from the booking, the place becomes busy
+export interface CheckInSessionInput {
     bookingId: string;
-    computerId: string;
-    tariffId: string;
-    userId: string;
 }
 
 //POST /sessions/:id/stop
-//[BLIND-W5] The stub has no body for stop. The payment method is a week 5 backend field.
 export interface StopSessionInput {
     paymentMethod: PaymentMethod;
 }
@@ -62,28 +55,24 @@ export interface RelocateSessionInput {
     newComputerId: string;
 }
 
-export interface ReceiptLine {
-    title: string;
-    quantity: number;
-    amount: number;
-}
-
-//GET /sessions/:id/receipt
-//[BLIND-W5] The whole endpoint and its shape are a guess. Only `lines` is optional: without it the screen builds one line from tariff + duration.
+//GET /payments/receipt/:sessionId (only for a finished session, otherwise 400)
 export interface SessionReceipt {
+    receiptNumber: string;
+    clubName: string;
+    clubAddress: string;
     sessionId: string;
-    receiptNumber?: string;
-    clubName?: string;
-    issuedAt?: string;
-    clientName?: string | null;
-    computerName: string;
-    zoneName?: string;
-    tariffName?: string;
+    stationName: string;
+    zoneName: string;
+    tariffName: string;
+    clientUsername: string;
     startTime: string;
-    endTime: string;
-    durationMinutes: number;
-    pausedMinutes?: number;
-    lines?: ReceiptLine[];
-    totalCost: number;
+    actualEndTime: string;
+    activeDurationMinutes: number;
+    pausedDurationMinutes: number;
     paymentMethod: PaymentMethod;
+    paymentMethodLabel: string;
+    prepaidAmount: number;//prepayment of the booking
+    totalCost: number;
+    amountCharged: number;//totalCost minus prepaidAmount
+    issuedAt: string;
 }
