@@ -168,7 +168,11 @@ export async function requestOpenApi<T>(path: string, init?: RequestInit): Promi
       throw new Error(errorDetail)
     }
 
-    const json: unknown = await response.json()
+    const rawText = await response.text()
+    if (!rawText.trim()) {
+      return null as T
+    }
+    const json: unknown = JSON.parse(rawText)
     if (isEnvelope<T>(json)) {
       return json.data
     }

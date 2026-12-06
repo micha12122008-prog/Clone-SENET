@@ -114,6 +114,20 @@ const EXACT_PHRASE_EN: Record<string, string> = {
   'Ласкаво просимо до Obsidian!': 'Welcome to Obsidian!',
   'Вам нараховано 80 бонусних балів на перший візит.':
     'You received 80 bonus points for your first visit.',
+
+  // Жива сесія та журнал балансу (Тиждень 5)
+  'Погодинний тариф': 'Hourly Tariff',
+  'Сесію завершено. Станцію звільнено. Кошти списано.':
+    'Session ended. Station released and charges applied.',
+  'Сесію завершено. Місце звільнено, кошти списано.':
+    'Session ended. Seat released and charges applied.',
+  'Дякуємо за ваш відгук! Бонуси за оцінку нараховано на баланс.':
+    'Thank you for your feedback! Rating bonus points have been added.',
+  'Дякуємо за оцінку візиту!': 'Thank you for rating your visit!',
+  'Поповнення балансу': 'Balance Top-Up',
+  'Поповнення через касу': 'Cashier Desk Top-Up',
+  'Поповнення балансу через касу': 'Cashier Desk Balance Top-Up',
+  'Операція балансу': 'Balance Operation',
 }
 
 const PREFIX_PHRASE_EN: Array<{ ukPrefix: string; enPrefix: string }> = [

@@ -14,6 +14,7 @@ import type {
 import type { PlaceStatus, PublicClubSettingsDto } from '../types/openapi'
 import { fetchClientBookings } from './bookingsApi'
 import { OPENAPI_FALLBACK_SETTINGS, requestOpenApi } from './openapiClient'
+import { fetchMyActiveSession } from './sessionsApi'
 
 function readString(value: unknown, fallback = ''): string {
   return typeof value === 'string' && value.trim().length > 0 ? value.trim() : fallback
@@ -437,8 +438,27 @@ export async function fetchCatalogSnapshot(): Promise<CatalogSnapshotData> {
   }
 }
 
-export async function fetchHomeDashboardData(): Promise<HomeDashboardData> {
+export async function fetchHomeDashboardData(
+  isAuthenticated = false,
+): Promise<HomeDashboardData> {
   const loadedAt = new Date().toLocaleTimeString('uk-UA')
+
+  if (!isAuthenticated) {
+    const settingsRes = await requestOpenApi<PublicClubSettingsDto>(
+      '/settings/public',
+    ).catch(() => OPENAPI_FALLBACK_SETTINGS)
+
+    return {
+      source: 'live-api',
+      loadedAt,
+      clubSettings: settingsRes,
+      activeSession: null,
+      activeBookings: [],
+      notifications: [],
+      unreadCount: 0,
+    }
+  }
+
   const storedBookings = await fetchClientBookings().catch(() => [])
   const confirmedClientBookings: ActiveBookingDto[] = storedBookings
     .filter((b) => b.status === 'CONFIRMED')
@@ -455,29 +475,28 @@ export async function fetchHomeDashboardData(): Promise<HomeDashboardData> {
     }))
 
   try {
-    const [settingsRes, sessionRes, bookingsRes, notificationsRes] = await Promise.all([
+    const [settingsRes, liveSessionRes, bookingsRes, notificationsRes] = await Promise.all([
       requestOpenApi<PublicClubSettingsDto>('/settings/public').catch(
         () => OPENAPI_FALLBACK_SETTINGS,
       ),
-      requestOpenApi<Record<string, unknown>>('/sessions/my-active').catch(() => null),
+      fetchMyActiveSession().catch(() => null),
       requestOpenApi<Array<Record<string, unknown>>>('/bookings/my').catch(() => []),
       requestOpenApi<Record<string, unknown>>('/notifications').catch(() => null),
     ])
 
-    const activeSession: ActiveSessionDto | null =
-      sessionRes && typeof sessionRes.id === 'string'
-        ? {
-            id: sessionRes.id,
-            computerName: readString(sessionRes.computerName, 'VIP-01'),
-            zoneName: readString(sessionRes.zoneName, 'VIP OLED 240Hz'),
-            tariffName: readString(sessionRes.tariffName, '1 Година VIP'),
-            startTime: readString(sessionRes.startTime, new Date().toISOString()),
-            durationMinutes: readNumber(sessionRes.durationMinutes, 45),
-            currentCost: readNumber(sessionRes.currentCost, 82.5),
-            remainingMinutes: readNumber(sessionRes.remainingMinutes, 15),
-            status: readString(sessionRes.status, 'ACTIVE'),
-          }
-        : null
+    const activeSession: ActiveSessionDto | null = liveSessionRes
+      ? {
+          id: liveSessionRes.id,
+          computerName: liveSessionRes.placeName,
+          zoneName: liveSessionRes.zoneName,
+          tariffName: liveSessionRes.tariffName,
+          startTime: liveSessionRes.startTime,
+          durationMinutes: liveSessionRes.durationMinutes,
+          currentCost: liveSessionRes.currentCost,
+          remainingMinutes: Math.ceil(liveSessionRes.remainingSeconds / 60),
+          status: liveSessionRes.status,
+        }
+      : null
 
     const apiBookings: ActiveBookingDto[] = Array.isArray(bookingsRes)
       ? bookingsRes.map((b, idx) => ({

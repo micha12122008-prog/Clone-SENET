@@ -5,6 +5,10 @@ import {
   markNotificationAsRead,
 } from '../api/clubClientApi'
 import { getAuthToken } from '../api/openapiClient'
+import {
+  OCCUPANCY_POLL_INTERVAL_MS,
+  subscribeToSessionEvents,
+} from '../api/sessionsApi'
 import { localizeDynamicText } from '../i18n/localizeDynamicText'
 import type { ShellLocale } from '../i18n/shellLabels'
 import type { AuthSession } from '../types/auth'
@@ -16,6 +20,7 @@ interface HomeScreenProps {
   session: AuthSession | null
   onNavigateCatalog: () => void
   onNavigateBooking?: () => void
+  onNavigateSession?: () => void
   onNavigateCabinet: () => void
   onNavigateLogin: () => void
   onNavigateRegister: () => void
@@ -40,6 +45,14 @@ const HOME_TEXT = {
     copyQrBtn: 'Скопіювати QR-токен',
     copiedQrBtn: 'Скопійовано ✓',
     guestNote: 'Демо-профіль гостя (увійдіть у свій акаунт для персонального токена)',
+    authRequiredActivityTitle: 'Увійдіть, щоб бачити свою сесію та бронювання',
+    authRequiredActivityDesc:
+      'Перегляд активної сесії, історії бронювань та швидкий перехід до бронювання доступні лише авторизованим гравцям.',
+    authRequiredQrTitle: 'Персональний QR-код доступний після входу',
+    authRequiredQrDesc:
+      'Увійдіть або зареєструйтеся, щоб отримати персональний QR-код клієнта та переглядати баланс.',
+    authRequiredNotifDesc:
+      'Сповіщення клубу про ваші бронювання, сесії та баланс доступні після авторизації.',
     balanceLabel: 'Баланс',
     currencyUnit: 'грн',
     minutesUnit: 'хв',
@@ -112,6 +125,14 @@ const HOME_TEXT = {
     copyQrBtn: 'Copy QR Token',
     copiedQrBtn: 'Copied ✓',
     guestNote: 'Demo guest profile (sign in for your personal token)',
+    authRequiredActivityTitle: 'Sign in to view your session & bookings',
+    authRequiredActivityDesc:
+      'Live session tracking, bookings, and seat reservations are available only to signed-in players.',
+    authRequiredQrTitle: 'Personal QR Code Available After Sign-In',
+    authRequiredQrDesc:
+      'Sign in or register to get your personal check-in QR code and view your balance.',
+    authRequiredNotifDesc:
+      'Club notifications about your bookings, sessions, and balance are available after signing in.',
     balanceLabel: 'Balance',
     currencyUnit: 'UAH',
     minutesUnit: 'min',
@@ -173,6 +194,7 @@ export function HomeScreen({
   session,
   onNavigateCatalog,
   onNavigateBooking,
+  onNavigateSession,
   onNavigateCabinet,
   onNavigateLogin,
   onNavigateRegister,
@@ -183,25 +205,36 @@ export function HomeScreen({
   const [activeTab, setActiveTab] = useState<'session' | 'booking'>('session')
   const [copiedQr, setCopiedQr] = useState<boolean>(false)
 
+  const isAuthenticated = Boolean(session)
+
   const loadDashboard = useCallback(async () => {
     setIsLoading(true)
-    const snapshot = await fetchHomeDashboardData()
+    const snapshot = await fetchHomeDashboardData(isAuthenticated)
     setData(snapshot)
     setIsLoading(false)
-  }, [])
+  }, [isAuthenticated])
 
   useEffect(() => {
     let mounted = true
-    fetchHomeDashboardData().then((snapshot) => {
-      if (mounted) {
-        setData(snapshot)
-        setIsLoading(false)
-      }
-    })
+    const syncHome = () => {
+      fetchHomeDashboardData(isAuthenticated).then((snapshot) => {
+        if (mounted) {
+          setData(snapshot)
+          setIsLoading(false)
+        }
+      })
+    }
+
+    syncHome()
+    const pollId = window.setInterval(syncHome, OCCUPANCY_POLL_INTERVAL_MS)
+    const unsubscribeWs = subscribeToSessionEvents(syncHome)
+
     return () => {
       mounted = false
+      window.clearInterval(pollId)
+      unsubscribeWs()
     }
-  }, [])
+  }, [isAuthenticated])
 
   const currentUser = session?.user ?? {
     id: 'usr-s1mple-demo',
@@ -379,7 +412,32 @@ export function HomeScreen({
               </div>
             </div>
 
-            {activeTab === 'session' ? (
+            {!isAuthenticated ? (
+              <div className="mt-5 rounded-2xl border border-zinc-800 bg-zinc-950 p-6 text-center">
+                <div className="text-sm font-bold text-white">
+                  {t.authRequiredActivityTitle}
+                </div>
+                <p className="mt-1.5 text-xs text-zinc-400">
+                  {t.authRequiredActivityDesc}
+                </p>
+                <div className="mt-4 flex flex-wrap justify-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={onNavigateLogin}
+                    className="cursor-pointer rounded-xl bg-violet-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-violet-500"
+                  >
+                    {t.navLogin}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onNavigateRegister}
+                    className="cursor-pointer rounded-xl border border-violet-500/40 bg-violet-500/10 px-4 py-2 text-xs font-semibold text-violet-300 transition hover:bg-violet-500/20"
+                  >
+                    {t.navRegister}
+                  </button>
+                </div>
+              </div>
+            ) : activeTab === 'session' ? (
               data?.activeSession ? (
                 <div className="mt-5 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3">
@@ -503,7 +561,16 @@ export function HomeScreen({
           </div>
 
           <div className="mt-5 flex flex-wrap gap-2.5 border-t border-zinc-800 pt-4">
-            {onNavigateBooking && (
+            {isAuthenticated && onNavigateSession && (
+              <button
+                type="button"
+                onClick={onNavigateSession}
+                className="flex-1 cursor-pointer rounded-xl bg-emerald-600 px-4 py-3 text-xs font-bold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-500"
+              >
+                {locale === 'en' ? 'Open Live Session →' : 'Екран живої сесії →'}
+              </button>
+            )}
+            {isAuthenticated && onNavigateBooking && (
               <button
                 type="button"
                 onClick={onNavigateBooking}
@@ -530,14 +597,38 @@ export function HomeScreen({
                 <h2 className="text-lg font-bold text-white sm:text-xl">{t.qrSectionTitle}</h2>
                 <p className="mt-0.5 text-xs text-zinc-400">{t.qrSectionSubtitle}</p>
               </div>
-              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-right">
-                <div className="text-[10px] text-zinc-400">{t.balanceLabel}</div>
-                <div className="font-mono text-sm font-extrabold text-emerald-400">
-                  {currentUser.balance ?? 450} {t.currencyUnit}
+              {isAuthenticated && (
+                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-right">
+                  <div className="text-[10px] text-zinc-400">{t.balanceLabel}</div>
+                  <div className="font-mono text-sm font-extrabold text-emerald-400">
+                    {currentUser.balance ?? 0} {t.currencyUnit}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
+            {!isAuthenticated ? (
+              <div className="mt-5 rounded-2xl border border-zinc-800 bg-zinc-950 p-6 text-center">
+                <div className="text-sm font-bold text-white">{t.authRequiredQrTitle}</div>
+                <p className="mt-1.5 text-xs text-zinc-400">{t.authRequiredQrDesc}</p>
+                <div className="mt-4 flex flex-wrap justify-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={onNavigateLogin}
+                    className="cursor-pointer rounded-xl bg-violet-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-violet-500"
+                  >
+                    {t.navLogin}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onNavigateRegister}
+                    className="cursor-pointer rounded-xl border border-violet-500/40 bg-violet-500/10 px-4 py-2 text-xs font-semibold text-violet-300 transition hover:bg-violet-500/20"
+                  >
+                    {t.navRegister}
+                  </button>
+                </div>
+              </div>
+            ) : (
             <div className="mt-5 flex flex-col items-center gap-4 sm:flex-row">
               <div
                 aria-label="User QR Code SVG"
@@ -595,6 +686,7 @@ export function HomeScreen({
                 </button>
               </div>
             </div>
+            )}
           </div>
         </div>
       </div>
@@ -628,7 +720,11 @@ export function HomeScreen({
           </div>
 
           <div className="mt-4 space-y-3">
-            {data && data.notifications.length > 0 ? (
+            {!isAuthenticated ? (
+              <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-6 text-center text-xs text-zinc-400">
+                {t.authRequiredNotifDesc}
+              </div>
+            ) : data && data.notifications.length > 0 ? (
               data.notifications.map((item) => (
                 <div
                   key={item.id}

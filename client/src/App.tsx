@@ -11,6 +11,7 @@ import { BookingWizardScreen } from './components/BookingWizardScreen'
 import { CatalogScreen } from './components/CatalogScreen'
 import { ClientCabinetView } from './components/ClientCabinetView'
 import { HomeScreen } from './components/HomeScreen'
+import { LiveSessionScreen } from './components/LiveSessionScreen'
 import { LoginScreen } from './components/LoginScreen'
 import { OnboardingScreen } from './components/OnboardingScreen'
 import { OpenApiStubView } from './components/OpenApiStubView'
@@ -27,6 +28,7 @@ type ClientScreenView =
   | 'home'
   | 'catalog'
   | 'booking'
+  | 'session'
   | 'splash'
   | 'onboarding'
   | 'login'
@@ -90,10 +92,29 @@ export function App() {
     setActiveView('login')
   }
 
+  const authRequiredNotice =
+    shellLocale === 'en'
+      ? 'Sign in or register to book seats, view your live session, and manage your balance.'
+      : 'Увійдіть або зареєструйтеся, щоб бронювати місця, переглядати активну сесію та керувати балансом.'
+
   const handleOpenBookingWizard = (zoneId?: string, placeId?: string) => {
+    if (!authSession) {
+      setLoginNotice(authRequiredNotice)
+      setActiveView('login')
+      return
+    }
     setBookingZoneId(zoneId ?? null)
     setBookingPlaceId(placeId ?? null)
     setActiveView('booking')
+  }
+
+  const handleOpenLiveSession = () => {
+    if (!authSession) {
+      setLoginNotice(authRequiredNotice)
+      setActiveView('login')
+      return
+    }
+    setActiveView('session')
   }
 
   return (
@@ -146,17 +167,33 @@ export function App() {
               {labels.navCatalog}
             </button>
 
-            <button
-              type="button"
-              onClick={() => handleOpenBookingWizard()}
-              className={`cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition ${
-                activeView === 'booking'
-                  ? 'bg-violet-600 text-white shadow-sm shadow-violet-600/30'
-                  : 'text-zinc-300 hover:bg-zinc-900 hover:text-white'
-              }`}
-            >
-              {labels.navBooking}
-            </button>
+            {authSession && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => handleOpenBookingWizard()}
+                  className={`cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                    activeView === 'booking'
+                      ? 'bg-violet-600 text-white shadow-sm shadow-violet-600/30'
+                      : 'text-zinc-300 hover:bg-zinc-900 hover:text-white'
+                  }`}
+                >
+                  {labels.navBooking}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleOpenLiveSession}
+                  className={`cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                    activeView === 'session'
+                      ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/30'
+                      : 'text-zinc-300 hover:bg-zinc-900 hover:text-white'
+                  }`}
+                >
+                  {labels.navSession}
+                </button>
+              </>
+            )}
 
             <button
               type="button"
@@ -292,6 +329,7 @@ export function App() {
             session={authSession}
             onNavigateCatalog={() => setActiveView('catalog')}
             onNavigateBooking={() => handleOpenBookingWizard()}
+            onNavigateSession={handleOpenLiveSession}
             onNavigateCabinet={() => setActiveView('cabinet')}
             onNavigateLogin={() => setActiveView('login')}
             onNavigateRegister={() => setActiveView('register')}
@@ -301,12 +339,13 @@ export function App() {
         {activeView === 'catalog' && (
           <CatalogScreen
             locale={shellLocale}
+            isAuthenticated={Boolean(authSession)}
             onBackToHome={() => setActiveView('home')}
             onBookPlace={(zoneId, placeId) => handleOpenBookingWizard(zoneId, placeId)}
           />
         )}
 
-        {activeView === 'booking' && (
+        {activeView === 'booking' && authSession && (
           <BookingWizardScreen
             locale={shellLocale}
             session={authSession}
@@ -314,6 +353,29 @@ export function App() {
             initialPlaceId={bookingPlaceId}
             onBackToHome={() => setActiveView('home')}
             onOpenCatalog={() => setActiveView('catalog')}
+            onBalanceDelta={(delta) =>
+              setAuthSession((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      user: {
+                        ...prev.user,
+                        balance: Math.max(0, Number(prev.user.balance ?? 0) + delta),
+                      },
+                    }
+                  : prev,
+              )
+            }
+          />
+        )}
+
+        {activeView === 'session' && authSession && (
+          <LiveSessionScreen
+            locale={shellLocale}
+            session={authSession}
+            onNavigateHome={() => setActiveView('home')}
+            onNavigateCatalog={() => setActiveView('catalog')}
+            onNavigateBooking={() => handleOpenBookingWizard()}
           />
         )}
 
@@ -406,6 +468,11 @@ export function App() {
             locale={shellLocale}
             session={authSession}
             onLogout={handleLogout}
+            onBalanceUpdated={(newBalance) =>
+              setAuthSession((prev) =>
+                prev ? { ...prev, user: { ...prev.user, balance: newBalance } } : prev,
+              )
+            }
           />
         )}
 
