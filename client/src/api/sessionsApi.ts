@@ -98,7 +98,7 @@ export function mapRawSessionToLiveDto(
   const pausedAt = readString(raw.pausedAt) || null
   const pausedDurationSec = readNumber(raw.pausedDurationSec, 0)
   const durationMinutes = readNumber(
-    raw.durationMinutes ?? raw.elapsedMinutes,
+    raw.activeDurationMinutes ?? raw.durationMinutes ?? raw.elapsedMinutes,
     0,
   )
   const currentCost = readNumber(raw.currentCost ?? raw.totalCost, 0)
@@ -223,20 +223,6 @@ export function subscribeToSessionEvents(
 export async function stopClientSession(
   session: LiveSessionDto,
 ): Promise<StopSessionResultDto> {
-  if (session.id.startsWith('preview-')) {
-    return {
-      sessionId: session.id,
-      placeName: session.placeName,
-      zoneName: session.zoneName,
-      tariffName: session.tariffName,
-      status: 'FINISHED',
-      totalCost: session.currentCost,
-      durationMinutes: Math.max(1, session.durationMinutes),
-      actualEndTime: new Date().toISOString(),
-      message: 'Сесію завершено. Місце звільнено, кошти списано.',
-    }
-  }
-
   const res = await requestOpenApi<Record<string, unknown>>(
     `/sessions/${encodeURIComponent(session.id)}/stop`,
     {
@@ -265,15 +251,6 @@ export async function submitSessionReview(
   input: SubmitSessionReviewInput,
 ): Promise<SubmitSessionReviewResult> {
   const cleanComment = input.comment?.trim()
-  if (input.sessionId.startsWith('preview-')) {
-    return {
-      sessionId: input.sessionId,
-      rating: input.rating,
-      comment: cleanComment,
-      message: 'Дякуємо за оцінку візиту!',
-    }
-  }
-
   const res = await requestOpenApi<Record<string, unknown>>(
     `/sessions/${encodeURIComponent(input.sessionId)}/review`,
     {

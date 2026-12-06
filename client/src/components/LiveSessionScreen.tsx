@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { fetchClientBookings } from '../api/bookingsApi'
 import {
   SESSION_POLL_INTERVAL_MS,
   fetchMyActiveSession,
@@ -10,7 +9,6 @@ import {
 import { localizeDynamicText } from '../i18n/localizeDynamicText'
 import type { ShellLocale } from '../i18n/shellLabels'
 import type { AuthSession } from '../types/auth'
-import type { ClientBookingRecord } from '../types/booking'
 import type { LiveSessionDto, StopSessionResultDto } from '../types/session'
 
 interface LiveSessionScreenProps {
@@ -85,12 +83,6 @@ const SESSION_SCREEN_TEXT = {
     noActiveSessionTitle: 'Зараз немає активної ігрової сесії',
     noActiveSessionDesc:
       'Щойно адміністратор запустить вашу сесію з броні або із залу, таймер з’явиться тут автоматично.',
-    upcomingBookingBadge: 'Найближча підтверджена бронь',
-    upcomingBookingTitle: 'Ваша бронь очікує на старт сесії',
-    upcomingBookingDesc:
-      'Сесія ще не розпочалася — покажіть QR-код адміністратору на ресепшені перед початком, щоб запустити таймер.',
-    upcomingTimeLabel: 'Час бронювання',
-    upcomingStartsInLabel: 'До початку',
     bookSeatBtn: 'Забронювати місце →',
     loadingText: 'Синхронізація стану сесії...',
   },
@@ -143,56 +135,10 @@ const SESSION_SCREEN_TEXT = {
     noActiveSessionTitle: 'No active gaming session right now',
     noActiveSessionDesc:
       'As soon as the administrator starts your session from a booking or in the hall, your live timer will appear here automatically.',
-    upcomingBookingBadge: 'Upcoming Confirmed Booking',
-    upcomingBookingTitle: 'Your booking is waiting for session start',
-    upcomingBookingDesc:
-      'The session has not started yet — show your QR code at the reception desk before start time to launch the timer.',
-    upcomingTimeLabel: 'Booked Window',
-    upcomingStartsInLabel: 'Starts In',
     bookSeatBtn: 'Book a Seat →',
     loadingText: 'Synchronizing session state...',
   },
 } as const
-
-function buildPreviewSession(
-  booking: ClientBookingRecord | null,
-  startedAtMs: number,
-): LiveSessionDto {
-  const nowMs = Date.now()
-  const elapsedSec = Math.max(0, Math.floor((nowMs - startedAtMs) / 1000))
-  const totalDurationSec = booking
-    ? Math.max(
-        30 * 60,
-        Math.round(
-          (new Date(booking.endTime).getTime() -
-            new Date(booking.startTime).getTime()) /
-            1000,
-        ),
-      )
-    : 60 * 60
-  const remainingSeconds = Math.max(0, totalDurationSec - elapsedSec)
-  const seatName = booking?.computerName || 'VIP-01'
-  const seatNumberMatch = seatName.match(/\d+/)
-
-  return {
-    id: booking ? `preview-${booking.id}` : 'preview-session-demo',
-    placeId: booking ? `preview-place-${booking.id}` : 'preview-place-1',
-    placeNumber: seatNumberMatch ? Number(seatNumberMatch[0]) : 1,
-    placeName: seatName,
-    zoneName: booking?.zoneName || 'VIP OLED 240Hz',
-    tariffName: booking?.tariffName || 'Погодинний VIP',
-    startTime: new Date(startedAtMs).toISOString(),
-    plannedEndTime: new Date(startedAtMs + totalDurationSec * 1000).toISOString(),
-    pausedAt: null,
-    pausedDurationSec: 0,
-    durationMinutes: Math.max(1, Math.floor(elapsedSec / 60)),
-    remainingSeconds,
-    currentCost: booking?.totalAmount ?? 110,
-    isPaused: false,
-    status: 'ACTIVE',
-    syncedAtMs: nowMs,
-  }
-}
 
 export function LiveSessionScreen({
   locale = 'uk',
@@ -203,12 +149,8 @@ export function LiveSessionScreen({
 }: LiveSessionScreenProps) {
   const t = SESSION_SCREEN_TEXT[locale]
   const username = session?.user.username
-  const userId = session?.user.id
 
   const [liveSession, setLiveSession] = useState<LiveSessionDto | null>(null)
-  const [upcomingBooking, setUpcomingBooking] = useState<ClientBookingRecord | null>(
-    null,
-  )
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [nowTickMs, setNowTickMs] = useState<number>(() => Date.now())
 
@@ -227,29 +169,10 @@ export function LiveSessionScreen({
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const previousSessionRef = useRef<LiveSessionDto | null>(null)
   const stoppedSessionIdsRef = useRef<Set<string>>(new Set())
-  const previewStartedAtRef = useRef<number | null>(null)
 
   const syncSessionFromApi = useCallback(async () => {
     try {
-      const [latest, myBookings] = await Promise.all([
-        fetchMyActiveSession(username),
-        fetchClientBookings(userId).catch(() => [] as ClientBookingRecord[]),
-      ])
-
-      const nowMs = Date.now()
-      const nextConfirmedBooking =
-        myBookings
-          .filter(
-            (b) =>
-              b.status === 'CONFIRMED' &&
-              new Date(b.endTime).getTime() > nowMs,
-          )
-          .sort(
-            (a, b) =>
-              new Date(a.startTime).getTime() - new Date(b.startTime).getTime(),
-          )[0] ?? null
-
-      setUpcomingBooking(nextConfirmedBooking)
+      const latest = await fetchMyActiveSession(username)
 
       if (latest && !stoppedSessionIdsRef.current.has(latest.id)) {
         previousSessionRef.current = latest
@@ -258,7 +181,7 @@ export function LiveSessionScreen({
         setErrorMessage(null)
       } else {
         const prev = previousSessionRef.current
-        if (prev && !prev.id.startsWith('preview-')) {
+        if (prev) {
           previousSessionRef.current = null
           setFinishedSummary((currentSummary) =>
             currentSummary ?? {
@@ -273,29 +196,8 @@ export function LiveSessionScreen({
               message: t.finishedSeatFreed(prev.placeName),
             },
           )
-          setLiveSession(null)
-          return
         }
-
-        const previewId = nextConfirmedBooking
-          ? `preview-${nextConfirmedBooking.id}`
-          : 'preview-session-demo'
-
-        if (!stoppedSessionIdsRef.current.has(previewId)) {
-          if (previewStartedAtRef.current === null) {
-            previewStartedAtRef.current = Date.now()
-          }
-          const preview = buildPreviewSession(
-            nextConfirmedBooking,
-            previewStartedAtRef.current,
-          )
-          previousSessionRef.current = preview
-          setLiveSession(preview)
-          setNowTickMs(Date.now())
-          setErrorMessage(null)
-        } else {
-          setLiveSession(null)
-        }
+        setLiveSession(null)
       }
     } catch (err) {
       setErrorMessage(
@@ -304,7 +206,7 @@ export function LiveSessionScreen({
     } finally {
       setIsLoading(false)
     }
-  }, [t, userId, username])
+  }, [t, username])
 
   useEffect(() => {
     if (finishedSummary) {
@@ -750,63 +652,6 @@ export function LiveSessionScreen({
         <div className="rounded-3xl border border-zinc-800 bg-zinc-900/90 p-6 shadow-xl sm:p-8">
           {isLoading ? (
             <p className="text-center text-sm text-zinc-400">{t.loadingText}</p>
-          ) : upcomingBooking ? (
-            <div className="space-y-5">
-              <div className="border-b border-zinc-800 pb-4">
-                <span className="inline-block rounded-lg border border-violet-500/30 bg-violet-500/10 px-3 py-1 text-xs font-semibold text-violet-300">
-                  {t.upcomingBookingBadge}
-                </span>
-                <h2 className="mt-3 text-xl font-extrabold text-white sm:text-2xl">
-                  {t.upcomingBookingTitle}
-                </h2>
-                <p className="mt-1 text-xs leading-relaxed text-zinc-400 sm:text-sm">
-                  {t.upcomingBookingDesc}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-4">
-                  <div className="text-xs text-zinc-400">{t.seatNumberLabel}</div>
-                  <div className="mt-1 font-mono text-xl font-black text-white">
-                    {upcomingBooking.computerName}
-                  </div>
-                  <div className="mt-0.5 text-xs text-violet-300">
-                    {localizeDynamicText(upcomingBooking.zoneName, locale)}
-                  </div>
-                </div>
-
-                <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-4">
-                  <div className="text-xs text-zinc-400">{t.upcomingTimeLabel}</div>
-                  <div className="mt-1 font-mono text-base font-extrabold text-white">
-                    {new Date(upcomingBooking.startTime).toLocaleDateString(
-                      locale === 'en' ? 'en-US' : 'uk-UA',
-                      { day: '2-digit', month: '2-digit', year: 'numeric' },
-                    )}
-                  </div>
-                  <div className="mt-0.5 font-mono text-sm font-bold text-emerald-400">
-                    {new Date(upcomingBooking.startTime).toLocaleTimeString(
-                      locale === 'en' ? 'en-US' : 'uk-UA',
-                      { hour: '2-digit', minute: '2-digit' },
-                    )}{' '}
-                    –{' '}
-                    {new Date(upcomingBooking.endTime).toLocaleTimeString(
-                      locale === 'en' ? 'en-US' : 'uk-UA',
-                      { hour: '2-digit', minute: '2-digit' },
-                    )}
-                  </div>
-                </div>
-
-                <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-4">
-                  <div className="text-xs text-zinc-400">{t.tariffLabel}</div>
-                  <div className="mt-1 text-sm font-bold text-zinc-100">
-                    {localizeDynamicText(upcomingBooking.tariffName, locale)}
-                  </div>
-                  <div className="mt-1 font-mono text-sm font-extrabold text-emerald-400">
-                    {upcomingBooking.totalAmount} {t.currencyUnit}
-                  </div>
-                </div>
-              </div>
-            </div>
           ) : (
             <div className="mx-auto max-w-md space-y-4 text-center">
               <h2 className="text-xl font-bold text-white">
