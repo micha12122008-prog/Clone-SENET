@@ -31,7 +31,7 @@
                   "pm.test('Status is 200 or 201', () => pm.expect([200, 201]).to.include(pm.response.code));",
                   "const json = pm.response.json();",
                   "pm.test('Has admin accessToken', () => pm.expect(json.data.accessToken).to.be.a('string'));",
-                  "pm.collectionVariables.set('adminToken', json.data.accessToken);"
+                  "pm.environment.set('adminToken', json.data.accessToken);"
                 ],
                 "type": "text/javascript"
               }
@@ -57,8 +57,8 @@
                   "pm.test('Status is 200 or 201', () => pm.expect([200, 201]).to.include(pm.response.code));",
                   "const json = pm.response.json();",
                   "pm.test('Has client1 accessToken', () => pm.expect(json.data.accessToken).to.be.a('string'));",
-                  "pm.collectionVariables.set('clientToken', json.data.accessToken);",
-                  "pm.collectionVariables.set('clientId', json.data.user.id);"
+                  "pm.environment.set('clientToken', json.data.accessToken);",
+                  "pm.environment.set('clientId', json.data.user.id);"
                 ],
                 "type": "text/javascript"
               }
@@ -83,7 +83,7 @@
                 "exec": [
                   "pm.test('Status is 200 or 201', () => pm.expect([200, 201]).to.include(pm.response.code));",
                   "const json = pm.response.json();",
-                  "pm.collectionVariables.set('client2Token', json.data.accessToken);"
+                  "pm.environment.set('client2Token', json.data.accessToken);"
                 ],
                 "type": "text/javascript"
               }
@@ -111,9 +111,9 @@
                   "const free = places.filter(p => p.status === 'вільно');",
                   "const maint = places.find(p => p.status === 'ремонт');",
                   "pm.test('At least 2 free places exist', () => pm.expect(free.length).to.be.at.least(2));",
-                  "pm.collectionVariables.set('freePlaceId1', free[0].id);",
-                  "pm.collectionVariables.set('freePlaceId2', free[1].id);",
-                  "if (maint) pm.collectionVariables.set('maintenancePlaceId', maint.id);"
+                  "pm.environment.set('freePlaceId1', free[0].id);",
+                  "pm.environment.set('freePlaceId2', free[1].id);",
+                  "if (maint) pm.environment.set('maintenancePlaceId', maint.id);"
                 ],
                 "type": "text/javascript"
               }
@@ -134,7 +134,7 @@
                   "pm.test('Status is 200', () => pm.response.to.have.status(200));",
                   "const tariffs = pm.response.json().data;",
                   "pm.test('At least 1 tariff exists', () => pm.expect(tariffs.length).to.be.at.least(1));",
-                  "pm.collectionVariables.set('tariffId', tariffs[0].id);"
+                  "pm.environment.set('tariffId', tariffs[0].id);"
                 ],
                 "type": "text/javascript"
               }
@@ -287,7 +287,7 @@
                   "pm.test('Status is 201', () => pm.response.to.have.status(201));",
                   "const data = pm.response.json().data;",
                   "pm.test('userId is null', () => pm.expect(data.userId).to.be.null);",
-                  "pm.collectionVariables.set('guestSessionId', data.sessionId);"
+                  "pm.environment.set('guestSessionId', data.sessionId);"
                 ],
                 "type": "text/javascript"
               }
@@ -424,7 +424,7 @@
               "script": {
                 "exec": [
                   "pm.test('Status is 201', () => pm.response.to.have.status(201));",
-                  "pm.collectionVariables.set('sessionId', pm.response.json().data.sessionId);"
+                  "pm.environment.set('sessionId', pm.response.json().data.sessionId);"
                 ],
                 "type": "text/javascript"
               }
@@ -581,7 +581,7 @@
               "script": {
                 "exec": [
                   "pm.test('Status is 201', () => pm.response.to.have.status(201));",
-                  "pm.test('Relocated to freePlaceId2', () => pm.expect(pm.response.json().data.newComputerId).to.eql(pm.collectionVariables.get('freePlaceId2')));"
+                  "pm.test('Relocated to freePlaceId2', () => pm.expect(pm.response.json().data.newComputerId).to.eql(pm.environment.get('freePlaceId2')));"
                 ],
                 "type": "text/javascript"
               }

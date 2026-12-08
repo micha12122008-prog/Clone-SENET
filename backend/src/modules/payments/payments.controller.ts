@@ -23,7 +23,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
-import { AdminTopUpDto, TopUpDto, WebhookMockDto } from './dto/payments.dto';
+import { AdminTopUpDto, TopUpDto } from './dto/payments.dto';
 import { PaymentsService } from './payments.service';
 
 @ApiTags('Payments')
@@ -46,12 +46,6 @@ export class PaymentsController {
       throw new UnauthorizedException('Необхідна авторизація');
     }
     return this.paymentsService.clientTopUp(userId, dto);
-  }
-
-  @Post('webhook-mock')
-  @ApiOperation({ summary: 'Mock Webhook підтвердження навчальної оплати' })
-  webhookMock(@Body() dto: WebhookMockDto) {
-    return this.paymentsService.webhookMock(dto);
   }
 
   @Post('admin-top-up')

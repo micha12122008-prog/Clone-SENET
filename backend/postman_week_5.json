@@ -1,23 +1,23 @@
 {
   "info": {
     "name": "Week 5 - Sessions & Payments API (Obsidian PC CLUB)",
-    "description": "Повна Postman-колекція Тижня 5 («Сесія і каса») для проєкту Clone-SENET. Включає: навчальне поповнення клієнта та поповнення через касу адміна в єдиний balance_ledger, старт сесії з броні (check-in) та вручну, паузу/відновлення (замороження таймера і вартості), продовження, пересадку на інший ПК, дострокове завершення, відгук після сесії та чеки (JSON для друку + CSV).",
+    "description": "Повна Postman-колекція Тижня 5 («Сесія і каса») для проєкту Clone-SENET. Використовує спільний Environment (наприклад, Obsidian Local) — усі токени та UUID автоматично оновлюються після Login та Fetch Places/Tariffs.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     { "key": "baseUrl", "value": "http://localhost:5000/api", "type": "string" },
     { "key": "adminToken", "value": "", "type": "string" },
     { "key": "clientToken", "value": "", "type": "string" },
-    { "key": "clientId", "value": "player-uuid-1a2b-3c4d-5e6f-7a8b9c0d1e2f", "type": "string" },
+    { "key": "clientId", "value": "", "type": "string" },
     { "key": "sessionId", "value": "", "type": "string" },
-    { "key": "placeId1", "value": "comp-1", "type": "string" },
-    { "key": "placeId2", "value": "comp-2", "type": "string" },
-    { "key": "tariffId", "value": "tariff-1", "type": "string" },
-    { "key": "qrCode", "value": "QR_BOOK_OBSIDIAN_VIP_01_TEST", "type": "string" }
+    { "key": "placeId1", "value": "", "type": "string" },
+    { "key": "placeId2", "value": "", "type": "string" },
+    { "key": "tariffId", "value": "", "type": "string" },
+    { "key": "qrCode", "value": "QR_BOOKING_OBSIDIAN_VIP_01_TEST", "type": "string" }
   ],
   "item": [
     {
-      "name": "1. Auth",
+      "name": "1. Auth & Setup",
       "item": [
         {
           "name": "Login Admin",
@@ -28,7 +28,7 @@
                 "exec": [
                   "const json = pm.response.json();",
                   "if (json.data && json.data.accessToken) {",
-                  "  pm.collectionVariables.set('adminToken', json.data.accessToken);",
+                  "  pm.environment.set('adminToken', json.data.accessToken);",
                   "}"
                 ],
                 "type": "text/javascript"
@@ -54,8 +54,8 @@
                 "exec": [
                   "const json = pm.response.json();",
                   "if (json.data && json.data.accessToken) {",
-                  "  pm.collectionVariables.set('clientToken', json.data.accessToken);",
-                  "  pm.collectionVariables.set('clientId', json.data.user.id);",
+                  "  pm.environment.set('clientToken', json.data.accessToken);",
+                  "  pm.environment.set('clientId', json.data.user.id);",
                   "}"
                 ],
                 "type": "text/javascript"
@@ -70,6 +70,46 @@
               "raw": "{\n  \"login\": \"player1@gmail.com\",\n  \"password\": \"Password123!\"\n}"
             },
             "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Fetch Free Places",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const places = pm.response.json().data || [];",
+                  "const free = places.filter(p => p.status === 'вільно');",
+                  "if (free.length >= 1) pm.environment.set('placeId1', free[0].id);",
+                  "if (free.length >= 2) pm.environment.set('placeId2', free[1].id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/computers"
+          }
+        },
+        {
+          "name": "Fetch Tariffs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const tariffs = pm.response.json().data || [];",
+                  "if (tariffs.length >= 1) pm.environment.set('tariffId', tariffs[0].id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/tariffs"
           }
         }
       ]
@@ -137,7 +177,7 @@
                 "exec": [
                   "const json = pm.response.json();",
                   "if (json.data && json.data.sessionId) {",
-                  "  pm.collectionVariables.set('sessionId', json.data.sessionId);",
+                  "  pm.environment.set('sessionId', json.data.sessionId);",
                   "}"
                 ],
                 "type": "text/javascript"
@@ -166,7 +206,7 @@
                 "exec": [
                   "const json = pm.response.json();",
                   "if (json.data && json.data.sessionId) {",
-                  "  pm.collectionVariables.set('sessionId', json.data.sessionId);",
+                  "  pm.environment.set('sessionId', json.data.sessionId);",
                   "}"
                 ],
                 "type": "text/javascript"
