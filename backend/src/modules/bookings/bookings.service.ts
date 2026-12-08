@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
@@ -13,6 +14,7 @@ import { UsersService } from '../users/users.service';
 import { ComputersService } from '../computers/computers.service';
 import { TariffsService } from '../tariffs/tariffs.service';
 import { ZonesService } from '../zones/zones.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { BOOKING_EXTRAS_CATALOG, BookingExtraItem } from './constants/extras-catalog.constant';
 import {
   AdjacentSeatsQueryDto,
@@ -62,6 +64,7 @@ export class BookingsService {
     private readonly computersService: ComputersService,
     private readonly tariffsService: TariffsService,
     private readonly zonesService: ZonesService,
+    @Optional() private readonly notificationsService?: NotificationsService,
   ) {
     this.initDefaultBookings();
   }
@@ -345,6 +348,12 @@ export class BookingsService {
           status: initialStatus,
           notes: dto.notes,
         });
+      }).then(async (res) => {
+        await this.notificationsService?.notifyBookingEvent(res.userId, 'CREATED', {
+          placeName: res.computerName,
+          startTime: res.startTime,
+        });
+        return res;
       });
     }
 
@@ -400,6 +409,11 @@ export class BookingsService {
 
     this.memoryBookings.set(bookingId, memoryBooking);
 
+    await this.notificationsService?.notifyBookingEvent(effectiveUserId, 'CREATED', {
+      placeName: place.name,
+      startTime,
+    });
+
     return this.mapBookingResponse({
       ...memoryBooking,
       place: {
@@ -440,10 +454,15 @@ export class BookingsService {
         },
       });
 
-      return {
+      const res = {
         ...this.mapBookingResponse({ ...updated, status: 'CONFIRMED' }),
         message: 'Бронювання успішно підтверджено та закріплено за клієнтом',
       };
+      await this.notificationsService?.notifyBookingEvent(res.userId, 'CONFIRMED', {
+        placeName: res.computerName,
+        startTime: res.startTime,
+      });
+      return res;
     }
 
     const mem = this.memoryBookings.get(id);
@@ -456,8 +475,14 @@ export class BookingsService {
     }
     mem.updatedAt = new Date();
 
+    const mapped = this.mapBookingResponse(mem);
+    await this.notificationsService?.notifyBookingEvent(mem.userId, 'CONFIRMED', {
+      placeName: mapped.computerName,
+      startTime: mem.startTime,
+    });
+
     return {
-      ...this.mapBookingResponse(mem),
+      ...mapped,
       status: 'CONFIRMED',
       message: 'Бронювання успішно підтверджено та закріплено за клієнтом',
     };
@@ -487,6 +512,11 @@ export class BookingsService {
         where: { id },
       });
 
+      await this.notificationsService?.notifyBookingEvent(booking.userId, 'CANCELLED', {
+        placeName: booking.computerName,
+        startTime: booking.startTime,
+      });
+
       return {
         id,
         status: 'CANCELLED',
@@ -500,6 +530,11 @@ export class BookingsService {
       mem.status = 'CANCELLED';
       this.memoryBookings.delete(id);
     }
+
+    await this.notificationsService?.notifyBookingEvent(booking.userId, 'CANCELLED', {
+      placeName: booking.computerName,
+      startTime: booking.startTime,
+    });
 
     return {
       id,
@@ -575,6 +610,12 @@ export class BookingsService {
           ...this.mapBookingResponse(updated),
           message: 'Час бронювання успішно перенесено за правилом 2 годин',
         };
+      }).then(async (res) => {
+        await this.notificationsService?.notifyBookingEvent(res.userId, 'RESCHEDULED', {
+          placeName: res.computerName,
+          startTime: res.startTime,
+        });
+        return res;
       });
     }
 
@@ -593,6 +634,11 @@ export class BookingsService {
       mem.endTime = newEndTime;
       mem.updatedAt = new Date();
     }
+
+    await this.notificationsService?.notifyBookingEvent(booking.userId, 'RESCHEDULED', {
+      placeName: booking.computerName,
+      startTime: newStartTime,
+    });
 
     return {
       ...this.mapBookingResponse({

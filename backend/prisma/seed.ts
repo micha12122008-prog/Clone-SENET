@@ -359,12 +359,103 @@ async function main() {
   });
   console.log('✅ Created Booking with Extras');
 
-  // 9. Меню
+  // 9. Меню (7 категорій з ТЗ + окрема позиція «Димочок»)
+  await prisma.menuItem.create({
+    data: {
+      name: 'Американо / Еспресо',
+      category: 'Кава',
+      description: 'Свіжозмелена арабіка 100%',
+      price: 45.0,
+      isAvailable: true,
+    },
+  });
+
+  await prisma.menuItem.create({
+    data: {
+      name: 'Капучино Obsidian',
+      category: 'Кава',
+      description: 'Класичне капучино з подвійним еспресо',
+      price: 60.0,
+      isAvailable: true,
+    },
+  });
+
+  await prisma.menuItem.create({
+    data: {
+      name: 'Monster Energy Ultra White 0.5л',
+      category: 'Енергетики',
+      description: 'Охолоджений енергетичний напій без цукру',
+      price: 65.0,
+      isAvailable: true,
+    },
+  });
+
+  await prisma.menuItem.create({
+    data: {
+      name: 'Red Bull Energy Drink 0.25л',
+      category: 'Енергетики',
+      description: 'Класичний енергетик для нічних сесій',
+      price: 70.0,
+      isAvailable: true,
+    },
+  });
+
   const menuCola = await prisma.menuItem.create({
     data: {
       name: 'Coca-Cola 0.5л',
-      category: 'Напої',
+      category: 'Газовані напої',
+      description: 'Охолоджений газований напій',
       price: 40.0,
+      isAvailable: true,
+    },
+  });
+
+  await prisma.menuItem.create({
+    data: {
+      name: 'Sprite 0.5л',
+      category: 'Газовані напої',
+      description: 'Освіжаючий лимонно-лаймовий напій',
+      price: 40.0,
+      isAvailable: true,
+    },
+  });
+
+  await prisma.menuItem.create({
+    data: {
+      name: 'Чай обліпиховий з медом',
+      category: 'Чай',
+      description: 'Натуральний авторський чай',
+      price: 55.0,
+      isAvailable: true,
+    },
+  });
+
+  await prisma.menuItem.create({
+    data: {
+      name: 'Зелений чай із жасмином',
+      category: 'Чай',
+      description: 'Листовий зелений чай',
+      price: 45.0,
+      isAvailable: true,
+    },
+  });
+
+  await prisma.menuItem.create({
+    data: {
+      name: 'Чипси Lay’s Сметана та Зелень 120г',
+      category: 'Снеки',
+      description: 'Хрусткі картопляні чипси',
+      price: 50.0,
+      isAvailable: true,
+    },
+  });
+
+  await prisma.menuItem.create({
+    data: {
+      name: 'Димочок',
+      category: 'Снеки',
+      description: 'Окрема фірмова позиція бару Obsidian PC CLUB',
+      price: 95.0,
       isAvailable: true,
     },
   });
@@ -372,8 +463,39 @@ async function main() {
   const menuBurger = await prisma.menuItem.create({
     data: {
       name: 'Клаб-сендвіч із куркою',
-      category: 'Снеки',
+      category: 'Фастфуд',
+      description: 'Гарячий тостовий сендвіч із курячим філе та соусом',
       price: 120.0,
+      isAvailable: true,
+    },
+  });
+
+  await prisma.menuItem.create({
+    data: {
+      name: 'Бургер Obsidian Double Cheese',
+      category: 'Фастфуд',
+      description: 'Подвійна котлета з чедером та фірмовим соусом',
+      price: 165.0,
+      isAvailable: true,
+    },
+  });
+
+  await prisma.menuItem.create({
+    data: {
+      name: 'Чизкейк Нью-Йорк',
+      category: 'Десерти',
+      description: 'Ніжний вершковий чизкейк',
+      price: 95.0,
+      isAvailable: true,
+    },
+  });
+
+  await prisma.menuItem.create({
+    data: {
+      name: 'Шоколадний брауні',
+      category: 'Десерти',
+      description: 'Теплий шоколадний десерт',
+      price: 85.0,
       isAvailable: true,
     },
   });

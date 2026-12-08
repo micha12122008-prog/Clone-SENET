@@ -1,4 +1,5 @@
 import { Module, forwardRef } from '@nestjs/common';
+import { FeedbackController } from './feedback.controller';
 import { SessionsController } from './sessions.controller';
 import { SessionsService } from './sessions.service';
 import { UsersModule } from '../users/users.module';
@@ -17,7 +18,7 @@ import { PaymentsModule } from '../payments/payments.module';
     BookingsModule,
     forwardRef(() => PaymentsModule),
   ],
-  controllers: [SessionsController],
+  controllers: [SessionsController, FeedbackController],
   providers: [SessionsService],
   exports: [SessionsService],
 })

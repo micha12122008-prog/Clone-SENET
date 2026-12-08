@@ -55,6 +55,16 @@ export class SessionsController {
     return this.sessionsService.findActive();
   }
 
+  @Get('reviews')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({
+    summary: 'Усі відгуки після сесій та форми зворотного зв’язку (Admin)',
+  })
+  getReviews() {
+    return this.sessionsService.getAllReviewsAndFeedback();
+  }
+
   @Get('my-active')
   @ApiOperation({
     summary:
