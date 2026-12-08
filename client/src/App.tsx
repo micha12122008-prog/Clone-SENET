@@ -1,18 +1,24 @@
 import { useCallback, useEffect, useState } from 'react'
 import { logoutClient } from './api/authApi'
 import {
+  NOTIFICATIONS_POLL_INTERVAL_MS,
+  fetchInAppNotifications,
+} from './api/barApi'
+import {
   OPENAPI_FALLBACK_HEALTH,
   OPENAPI_FALLBACK_SETTINGS,
   OPENAPI_FALLBACK_TARIFFS,
   OPENAPI_FALLBACK_ZONES,
   fetchOpenApiSkeleton,
 } from './api/openapiClient'
+import { BarMenuScreen } from './components/BarMenuScreen'
 import { BookingWizardScreen } from './components/BookingWizardScreen'
 import { CatalogScreen } from './components/CatalogScreen'
 import { ClientCabinetView } from './components/ClientCabinetView'
 import { HomeScreen } from './components/HomeScreen'
 import { LiveSessionScreen } from './components/LiveSessionScreen'
 import { LoginScreen } from './components/LoginScreen'
+import { NotificationsCenterScreen } from './components/NotificationsCenterScreen'
 import { OnboardingScreen } from './components/OnboardingScreen'
 import { OpenApiStubView } from './components/OpenApiStubView'
 import { OtpScreen } from './components/OtpScreen'
@@ -29,6 +35,8 @@ type ClientScreenView =
   | 'catalog'
   | 'booking'
   | 'session'
+  | 'menu'
+  | 'notifications'
   | 'splash'
   | 'onboarding'
   | 'login'
@@ -62,6 +70,7 @@ export function App() {
   const [loginNotice, setLoginNotice] = useState<string | null>(null)
   const [bookingZoneId, setBookingZoneId] = useState<string | null>(null)
   const [bookingPlaceId, setBookingPlaceId] = useState<string | null>(null)
+  const [unreadNotificationsCount, setUnreadNotificationsCount] = useState<number>(0)
 
   const loadSkeletonData = useCallback(async () => {
     setIsLoadingApi(true)
@@ -83,11 +92,36 @@ export function App() {
     }
   }, [])
 
+  useEffect(() => {
+    if (!authSession) {
+      return
+    }
+    let mounted = true
+    const syncUnread = () => {
+      fetchInAppNotifications()
+        .then((feed) => {
+          if (mounted) {
+            setUnreadNotificationsCount(feed.unreadCount)
+          }
+        })
+        .catch(() => {
+          return
+        })
+    }
+    syncUnread()
+    const timer = window.setInterval(syncUnread, NOTIFICATIONS_POLL_INTERVAL_MS)
+    return () => {
+      mounted = false
+      window.clearInterval(timer)
+    }
+  }, [authSession])
+
   const labels = SHELL_LABELS[shellLocale]
 
   const handleLogout = async () => {
     await logoutClient()
     setAuthSession(null)
+    setUnreadNotificationsCount(0)
     setLoginNotice(labels.logoutNotice)
     setActiveView('login')
   }
@@ -115,6 +149,24 @@ export function App() {
       return
     }
     setActiveView('session')
+  }
+
+  const handleOpenBarMenu = () => {
+    if (!authSession) {
+      setLoginNotice(authRequiredNotice)
+      setActiveView('login')
+      return
+    }
+    setActiveView('menu')
+  }
+
+  const handleOpenNotifications = () => {
+    if (!authSession) {
+      setLoginNotice(authRequiredNotice)
+      setActiveView('login')
+      return
+    }
+    setActiveView('notifications')
   }
 
   return (
@@ -191,6 +243,35 @@ export function App() {
                   }`}
                 >
                   {labels.navSession}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleOpenBarMenu}
+                  className={`cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                    activeView === 'menu'
+                      ? 'bg-violet-600 text-white shadow-sm shadow-violet-600/30'
+                      : 'text-zinc-300 hover:bg-zinc-900 hover:text-white'
+                  }`}
+                >
+                  {labels.navMenu}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleOpenNotifications}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                    activeView === 'notifications'
+                      ? 'bg-violet-600 text-white shadow-sm shadow-violet-600/30'
+                      : 'text-zinc-300 hover:bg-zinc-900 hover:text-white'
+                  }`}
+                >
+                  <span>{labels.navNotifications}</span>
+                  {unreadNotificationsCount > 0 && (
+                    <span className="rounded-full bg-rose-500 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                      {unreadNotificationsCount}
+                    </span>
+                  )}
                 </button>
               </>
             )}
@@ -376,6 +457,38 @@ export function App() {
             onNavigateHome={() => setActiveView('home')}
             onNavigateCatalog={() => setActiveView('catalog')}
             onNavigateBooking={() => handleOpenBookingWizard()}
+            onNavigateMenu={handleOpenBarMenu}
+          />
+        )}
+
+        {activeView === 'menu' && authSession && (
+          <BarMenuScreen
+            locale={shellLocale}
+            session={authSession}
+            onNavigateSession={handleOpenLiveSession}
+            onNavigateNotifications={handleOpenNotifications}
+            onBalanceDelta={(delta) =>
+              setAuthSession((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      user: {
+                        ...prev.user,
+                        balance: Math.max(0, Number(prev.user.balance ?? 0) + delta),
+                      },
+                    }
+                  : prev,
+              )
+            }
+          />
+        )}
+
+        {activeView === 'notifications' && authSession && (
+          <NotificationsCenterScreen
+            locale={shellLocale}
+            onNavigateHome={() => setActiveView('home')}
+            onNavigateMenu={handleOpenBarMenu}
+            onUnreadCountChange={setUnreadNotificationsCount}
           />
         )}
 
