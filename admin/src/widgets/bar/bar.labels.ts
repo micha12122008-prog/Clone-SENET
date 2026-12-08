@@ -26,7 +26,7 @@ export const SMOKE_ITEM_NAME = "Димочок";
 export const isSmokeItem = (name: string): boolean => name.trim().toLowerCase() === SMOKE_ITEM_NAME.toLowerCase();
 
 //The one static promo line of the ТЗ (no mechanics behind it). The ТЗ does not give the text — change it here.
-export const BAR_PROMO_LINE = "Акція: умови уточнюйте в адміністратора.";
+export const BAR_PROMO_LINE = "Акція: умови уточнювати";
 
 //Same statuses as in the API: new, preparing, issued
 export const ORDER_STATUSES: OrderStatus[] = ["new", "preparing", "issued"];

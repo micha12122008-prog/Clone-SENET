@@ -4,19 +4,7 @@ import { useOrders, useSetOrderStatus } from "../../hooks/bar/bar.hooks";
 import type { BarOrder, OrderStatus } from "../../services/bar/bar.types";
 import { ActionError, SectionHeader } from "../zones/SectionHeader";
 import { OrderCreateModal } from "./OrderCreateModal";
-import {
-    ORDER_ADVANCE_LABEL,
-    ORDER_PAYMENT_LABEL,
-    ORDER_STATUSES,
-    ORDER_STATUS_LABEL,
-    ORDER_STATUS_NEXT,
-    ORDER_STATUS_TONE,
-    compareOrders,
-    errorText,
-    formatDateTime,
-    formatUah,
-    orderItemsSummary,
-} from "./bar.labels";
+import { ORDER_ADVANCE_LABEL,  ORDER_PAYMENT_LABEL,  ORDER_STATUSES,  ORDER_STATUS_LABEL,  ORDER_STATUS_NEXT,  ORDER_STATUS_TONE,  compareOrders,  errorText,  formatDateTime,  formatUah,  orderItemsSummary } from "./bar.labels";
 
 //The order queue of the bar: the admin moves every order through all three statuses (new -> preparing -> issued)
 //BLIND(W6): the queue and the status change sit on the week 1 skeleton endpoints, see api.config.ts
