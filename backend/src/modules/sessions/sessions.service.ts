@@ -6,6 +6,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   forwardRef,
 } from '@nestjs/common';
 import { PaymentMethod, PlaceStatus, UserRole } from '@prisma/client';
@@ -13,12 +14,14 @@ import { PrismaService } from '../../database/prisma.service';
 import { BookingsService } from '../bookings/bookings.service';
 import { ComputersService } from '../computers/computers.service';
 import { normalizeToUkrainianStatus } from '../computers/enums/place-status.enum';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PaymentsService } from '../payments/payments.service';
 import { TariffsService } from '../tariffs/tariffs.service';
 import { UsersService } from '../users/users.service';
 import { ZonesService } from '../zones/zones.service';
 import {
   ChangePcDto,
+  CreateFeedbackDto,
   CreateReviewDto,
   ExtendSessionDto,
   QrCheckInDto,
@@ -51,7 +54,7 @@ export interface InternalSession {
 export interface InternalReview {
   id: string;
   userId: string;
-  sessionId: string;
+  sessionId: string | null;
   rating: number;
   comment: string | null;
   createdAt: Date;
@@ -90,6 +93,7 @@ export class SessionsService {
     private readonly bookingsService: BookingsService,
     @Inject(forwardRef(() => PaymentsService))
     private readonly paymentsService: PaymentsService,
+    @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
 
   /**
@@ -1037,6 +1041,7 @@ export class SessionsService {
       : PaymentMethod.BALANCE;
 
     if (this.prisma.isConnected) {
+      let sessionUserIdForNotice: string | null = null;
       return this.prisma.$transaction(async (tx) => {
         const session = await tx.session.findUnique({
           where: { id: sessionId },
@@ -1049,6 +1054,7 @@ export class SessionsService {
         if (!session) {
           throw new NotFoundException(`Сесію ${sessionId} не знайдено`);
         }
+        sessionUserIdForNotice = session.userId;
         if (
           currentUser.role !== UserRole.ADMIN &&
           session.userId !== currentUser.id
@@ -1187,6 +1193,14 @@ export class SessionsService {
           reviewPrompt: Boolean(session.userId),
           message: 'Сесію завершено. Місце звільнено. Оплату зафіксовано.',
         };
+      }).then(async (res) => {
+        if (res && sessionUserIdForNotice) {
+          await this.notificationsService?.notifyNextVisit(
+            sessionUserIdForNotice,
+            res.computerName,
+          );
+        }
+        return res;
       });
     }
 
@@ -1293,6 +1307,13 @@ export class SessionsService {
       });
     }
 
+    if (session.userId) {
+      await this.notificationsService?.notifyNextVisit(
+        session.userId,
+        place?.name || session.placeId,
+      );
+    }
+
     return {
       sessionId: session.id,
       status: 'FINISHED',
@@ -1387,6 +1408,117 @@ export class SessionsService {
       comment: review.comment,
       message: 'Дякуємо за ваш відгук!',
     };
+  }
+
+  /**
+   * Проста форма зворотного зв’язку (без тікет-системи)
+   */
+  async createFeedback(userId: string, dto: CreateFeedbackDto) {
+    const cleanMessage = dto.message.trim();
+    const rating = dto.rating ?? 5;
+
+    if (this.prisma.isConnected) {
+      const review = await this.prisma.review.create({
+        data: {
+          userId,
+          sessionId: null,
+          rating,
+          comment: cleanMessage,
+        },
+        include: {
+          user: { select: { id: true, username: true } },
+        },
+      });
+
+      await this.notificationsService?.notifyAdmins({
+        type: 'FEEDBACK',
+        title: 'Новий зворотний зв’язок від клієнта',
+        message: `${review.user?.username || 'Клієнт'}: ${cleanMessage}`,
+      });
+
+      return {
+        id: review.id,
+        userId: review.userId,
+        rating: review.rating,
+        message: review.comment,
+        createdAt: review.createdAt,
+        confirmation: 'Дякуємо за зворотний зв’язок!',
+      };
+    }
+
+    const user = await this.usersService.findById(userId);
+    const id = `fb-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    const now = new Date();
+    const review: InternalReview = {
+      id,
+      userId,
+      sessionId: null,
+      rating,
+      comment: cleanMessage,
+      createdAt: now,
+    };
+    this.memoryReviews.set(id, review);
+
+    await this.notificationsService?.notifyAdmins({
+      type: 'FEEDBACK',
+      title: 'Новий зворотний зв’язок від клієнта',
+      message: `${user?.username || 'Клієнт'}: ${cleanMessage}`,
+    });
+
+    return {
+      id: review.id,
+      userId: review.userId,
+      rating: review.rating,
+      message: review.comment,
+      createdAt: review.createdAt,
+      confirmation: 'Дякуємо за зворотний зв’язок!',
+    };
+  }
+
+  /**
+   * Перегляд усіх відгуків та зворотного зв’язку (для адміністратора)
+   */
+  async getAllReviewsAndFeedback() {
+    if (this.prisma.isConnected) {
+      const rows = await this.prisma.review.findMany({
+        include: {
+          user: { select: { id: true, username: true, phone: true } },
+          session: { select: { id: true, placeId: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+
+      return rows.map((r) => ({
+        id: r.id,
+        userId: r.userId,
+        username: r.user?.username || 'Клієнт',
+        sessionId: r.sessionId,
+        type: r.sessionId ? 'SESSION_REVIEW' : 'FEEDBACK',
+        rating: r.rating,
+        comment: r.comment,
+        createdAt: r.createdAt,
+      }));
+    }
+
+    const items = Array.from(this.memoryReviews.values()).sort(
+      (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
+    );
+
+    return Promise.all(
+      items.map(async (r) => {
+        const user = await this.usersService.findById(r.userId);
+        return {
+          id: r.id,
+          userId: r.userId,
+          username: user?.username || 'Клієнт',
+          sessionId: r.sessionId,
+          type: r.sessionId ? 'SESSION_REVIEW' : 'FEEDBACK',
+          rating: r.rating,
+          comment: r.comment,
+          createdAt: r.createdAt,
+        };
+      }),
+    );
   }
 
   /**

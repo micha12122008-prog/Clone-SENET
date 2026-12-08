@@ -104,3 +104,25 @@ export class CreateReviewDto {
   @IsOptional()
   comment?: string;
 }
+
+export class CreateFeedbackDto {
+  @ApiProperty({
+    example: 'У VIP залі дуже комфортні крісла, хотілося б ще какао в меню!',
+    description: 'Повідомлення з простої форми зворотного зв’язку',
+  })
+  @IsString()
+  @IsNotEmpty()
+  message: string;
+
+  @ApiPropertyOptional({
+    example: 5,
+    description: 'Опціональна оцінка клубу (від 1 до 5)',
+    minimum: 1,
+    maximum: 5,
+  })
+  @IsNumber()
+  @Min(1)
+  @Max(5)
+  @IsOptional()
+  rating?: number;
+}

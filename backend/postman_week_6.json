@@ -1,0 +1,574 @@
+{
+  "info": {
+    "name": "Week 6 - Bar Store, Orders, Notifications & Feedback API (Obsidian PC CLUB)",
+    "description": "Повна Postman-колекція Тижня 6 («Бар і сповіщення») для ручного тестування. Усі токени, ID місць, тарифів, позицій меню (зокрема «Димочок»), сесій, замовлень та сповіщень підтягуються автоматично з реальної БД.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api", "type": "string" },
+    { "key": "w6_adminToken", "value": "", "type": "string" },
+    { "key": "w6_clientToken", "value": "", "type": "string" },
+    { "key": "w6_clientId", "value": "", "type": "string" },
+    { "key": "w6_clientPhone", "value": "", "type": "string" },
+    { "key": "w6_placeId1", "value": "", "type": "string" },
+    { "key": "w6_tariffId", "value": "", "type": "string" },
+    { "key": "w6_dymochokId", "value": "", "type": "string" },
+    { "key": "w6_sodaId", "value": "", "type": "string" },
+    { "key": "w6_createdMenuItemId", "value": "", "type": "string" },
+    { "key": "w6_sessionId", "value": "", "type": "string" },
+    { "key": "w6_orderId", "value": "", "type": "string" },
+    { "key": "w6_cashOrderId", "value": "", "type": "string" },
+    { "key": "w6_bookingId", "value": "", "type": "string" },
+    { "key": "w6_bookingStartTime", "value": "", "type": "string" },
+    { "key": "w6_notificationId", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "0. Auth & Dynamic Setup",
+      "item": [
+        {
+          "name": "Login Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.data && json.data.accessToken) {",
+                  "  pm.collectionVariables.set('w6_adminToken', json.data.accessToken);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"admin@obsidianclub.ua\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Login Client (player1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.data && json.data.accessToken) {",
+                  "  const setVar = (k, v) => pm.collectionVariables.set(k, v);",
+                  "  setVar('w6_clientToken', json.data.accessToken);",
+                  "  setVar('w6_clientId', json.data.user.id);",
+                  "  setVar('w6_clientPhone', json.data.user.phone);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"player1@gmail.com\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Fetch Free Place",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const places = pm.response.json().data || [];",
+                  "const free = places.find(p => p.status === 'вільно');",
+                  "if (free) {",
+                  "  pm.environment.set('w6_placeId1', free.id);",
+                  "  pm.collectionVariables.set('w6_placeId1', free.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/computers"
+          }
+        },
+        {
+          "name": "Fetch Tariffs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const tariffs = pm.response.json().data || [];",
+                  "if (tariffs.length > 0) {",
+                  "  pm.environment.set('w6_tariffId', tariffs[0].id);",
+                  "  pm.collectionVariables.set('w6_tariffId', tariffs[0].id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/tariffs"
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Bar Menu CRUD & Promo",
+      "item": [
+        {
+          "name": "Get Menu with Categories, Димочок & Promo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const items = (pm.response.json().data && pm.response.json().data.items) || [];",
+                  "const dymochok = items.find(i => i.name === 'Димочок');",
+                  "const soda = items.find(i => i.category === 'Газовані напої');",
+                  "if (dymochok) {",
+                  "  pm.environment.set('w6_dymochokId', dymochok.id);",
+                  "  pm.collectionVariables.set('w6_dymochokId', dymochok.id);",
+                  "}",
+                  "if (soda) {",
+                  "  pm.environment.set('w6_sodaId', soda.id);",
+                  "  pm.collectionVariables.set('w6_sodaId', soda.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/store/menu"
+          }
+        },
+        {
+          "name": "Get Menu Products (Flat Array Alias)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/store/products"
+          }
+        },
+        {
+          "name": "Create Menu Item (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const data = pm.response.json().data;",
+                  "if (data && data.id) {",
+                  "  pm.environment.set('w6_createdMenuItemId', data.id);",
+                  "  pm.collectionVariables.set('w6_createdMenuItemId', data.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Лате Карамель\",\n  \"category\": \"Кава\",\n  \"description\": \"Ніжний кавовий напій\",\n  \"price\": 75,\n  \"isAvailable\": true\n}"
+            },
+            "url": "{{baseUrl}}/store/menu"
+          }
+        },
+        {
+          "name": "Update Menu Item (Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": 80,\n  \"isAvailable\": true\n}"
+            },
+            "url": "{{baseUrl}}/store/menu/{{w6_createdMenuItemId}}"
+          }
+        },
+        {
+          "name": "Delete Menu Item (Admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w6_adminToken}}" }],
+            "url": "{{baseUrl}}/store/menu/{{w6_createdMenuItemId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Active Session & Bar Orders",
+      "item": [
+        {
+          "name": "Client Balance Top-Up (+200 UAH)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_clientToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 200,\n  \"method\": \"CARD\"\n}"
+            },
+            "url": "{{baseUrl}}/payments/top-up"
+          }
+        },
+        {
+          "name": "Start Active Session for Client (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const data = pm.response.json().data;",
+                  "if (data && data.sessionId) {",
+                  "  pm.environment.set('w6_sessionId', data.sessionId);",
+                  "  pm.collectionVariables.set('w6_sessionId', data.sessionId);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"computerId\": \"{{w6_placeId1}}\",\n  \"tariffId\": \"{{w6_tariffId}}\",\n  \"userId\": \"{{w6_clientId}}\",\n  \"customDurationMinutes\": 60\n}"
+            },
+            "url": "{{baseUrl}}/sessions/start"
+          }
+        },
+        {
+          "name": "Create Bar Order from Balance (Client)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const data = pm.response.json().data;",
+                  "if (data && data.id) {",
+                  "  pm.environment.set('w6_orderId', data.id);",
+                  "  pm.collectionVariables.set('w6_orderId', data.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_clientToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentType\": \"BALANCE\",\n  \"items\": [\n    { \"menuItemId\": \"{{w6_dymochokId}}\", \"quantity\": 1 },\n    { \"menuItemId\": \"{{w6_sodaId}}\", \"quantity\": 1 }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/store/orders"
+          }
+        },
+        {
+          "name": "Create Bar Order On-Site Cash (Alias /api/orders)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const data = pm.response.json().data;",
+                  "if (data && data.id) {",
+                  "  pm.environment.set('w6_cashOrderId', data.id);",
+                  "  pm.collectionVariables.set('w6_cashOrderId', data.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_clientToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentType\": \"CASH\",\n  \"items\": [\n    { \"menuItemId\": \"{{w6_sodaId}}\", \"quantity\": 1 }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/orders"
+          }
+        },
+        {
+          "name": "Check Balance Ledger Deduction (Client)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w6_clientToken}}" }],
+            "url": "{{baseUrl}}/payments/transactions/my"
+          }
+        },
+        {
+          "name": "Get Bar Orders Queue (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w6_adminToken}}" }],
+            "url": "{{baseUrl}}/store/orders"
+          }
+        },
+        {
+          "name": "Update Order Status -> preparing (Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"preparing\"\n}"
+            },
+            "url": "{{baseUrl}}/store/orders/{{w6_orderId}}/status"
+          }
+        },
+        {
+          "name": "Update Order Status -> issued (Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"issued\"\n}"
+            },
+            "url": "{{baseUrl}}/store/orders/{{w6_orderId}}/status"
+          }
+        },
+        {
+          "name": "Get My Orders (Client sees same status)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w6_clientToken}}" }],
+            "url": "{{baseUrl}}/store/orders/my"
+          }
+        },
+        {
+          "name": "Stop Session (Triggers Next Visit Notification)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_clientToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentMethod\": \"BALANCE\"\n}"
+            },
+            "url": "{{baseUrl}}/sessions/{{w6_sessionId}}/stop"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. In-App Notifications",
+      "item": [
+        {
+          "name": "Send OTP (Creates In-App OTP Notification)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"target\": \"{{w6_clientPhone}}\",\n  \"type\": \"PASSWORD_RESET\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/otp/send"
+          }
+        },
+        {
+          "name": "Create Booking (Creates Booking Notification)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const startIso = new Date(Date.now() + 120 * 3600 * 1000).toISOString();",
+                  "pm.environment.set('w6_bookingStartTime', startIso);",
+                  "pm.collectionVariables.set('w6_bookingStartTime', startIso);"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const data = pm.response.json().data;",
+                  "if (data && data.id) {",
+                  "  pm.environment.set('w6_bookingId', data.id);",
+                  "  pm.collectionVariables.set('w6_bookingId', data.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_clientToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"placeId\": \"{{w6_placeId1}}\",\n  \"tariffId\": \"{{w6_tariffId}}\",\n  \"startTime\": \"{{w6_bookingStartTime}}\",\n  \"durationHours\": 1\n}"
+            },
+            "url": "{{baseUrl}}/bookings"
+          }
+        },
+        {
+          "name": "Cancel Test Booking (Creates Cancel Notification)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_clientToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Manual Postman cleanup\"\n}"
+            },
+            "url": "{{baseUrl}}/bookings/{{w6_bookingId}}/cancel"
+          }
+        },
+        {
+          "name": "Get My Notifications (Client)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const items = (pm.response.json().data && pm.response.json().data.items) || [];",
+                  "if (items.length > 0) {",
+                  "  pm.environment.set('w6_notificationId', items[0].id);",
+                  "  pm.collectionVariables.set('w6_notificationId', items[0].id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w6_clientToken}}" }],
+            "url": "{{baseUrl}}/notifications"
+          }
+        },
+        {
+          "name": "Mark One Notification as Read",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w6_clientToken}}" }],
+            "url": "{{baseUrl}}/notifications/{{w6_notificationId}}/read"
+          }
+        },
+        {
+          "name": "Mark All Notifications as Read",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w6_clientToken}}" }],
+            "url": "{{baseUrl}}/notifications/read-all"
+          }
+        },
+        {
+          "name": "Broadcast Notification to Clients (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Нічна акція бару\",\n  \"message\": \"Замовляйте Димочок та енергетики просто під час сесії!\"\n}"
+            },
+            "url": "{{baseUrl}}/notifications/broadcast"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Session Review & Feedback Form",
+      "item": [
+        {
+          "name": "Leave Session Review (Client)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_clientToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 5,\n  \"comment\": \"Димочок принесли миттєво, усе топ!\"\n}"
+            },
+            "url": "{{baseUrl}}/sessions/{{w6_sessionId}}/review"
+          }
+        },
+        {
+          "name": "Submit Simple Feedback Form (Client)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_clientToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 5,\n  \"message\": \"Дуже зручні сповіщення про статус замовлення прямо в застосунку.\"\n}"
+            },
+            "url": "{{baseUrl}}/feedback"
+          }
+        },
+        {
+          "name": "Get All Reviews & Feedback (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w6_adminToken}}" }],
+            "url": "{{baseUrl}}/feedback"
+          }
+        }
+      ]
+    }
+  ]
+}
