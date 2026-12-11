@@ -17,6 +17,7 @@ interface LiveSessionScreenProps {
   onNavigateHome: () => void
   onNavigateCatalog: () => void
   onNavigateBooking: () => void
+  onNavigateMenu: () => void
 }
 
 function formatCountdownHms(totalSeconds: number): string {
@@ -56,10 +57,7 @@ const SESSION_SCREEN_TEXT = {
     currentCostLabel: 'Поточна вартість',
     minutesUnit: 'хв',
     currencyUnit: 'грн',
-    orderMoreBtn: 'Замовити ще',
-    orderMoreSoonBadge: 'Скоро',
-    orderMoreStubNotice:
-      'Замовлення напоїв і снеків до ігрового місця стане доступним у розділі бару.',
+    orderMoreBtn: 'Замовити ще →',
     stopEarlyBtn: 'Завершити сесію раніше',
     confirmModalTitle: 'Завершити сесію раніше?',
     confirmModalDesc:
@@ -108,10 +106,7 @@ const SESSION_SCREEN_TEXT = {
     currentCostLabel: 'Current Cost',
     minutesUnit: 'min',
     currencyUnit: 'UAH',
-    orderMoreBtn: 'Order More',
-    orderMoreSoonBadge: 'Soon',
-    orderMoreStubNotice:
-      'Ordering drinks and snacks right to your station will open with the club bar menu.',
+    orderMoreBtn: 'Order More →',
     stopEarlyBtn: 'End Session Early',
     confirmModalTitle: 'End session early?',
     confirmModalDesc:
@@ -146,6 +141,7 @@ export function LiveSessionScreen({
   onNavigateHome,
   onNavigateCatalog,
   onNavigateBooking,
+  onNavigateMenu,
 }: LiveSessionScreenProps) {
   const t = SESSION_SCREEN_TEXT[locale]
   const username = session?.user.username
@@ -154,7 +150,6 @@ export function LiveSessionScreen({
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [nowTickMs, setNowTickMs] = useState<number>(() => Date.now())
 
-  const [showOrderStubInfo, setShowOrderStubInfo] = useState<boolean>(false)
   const [isConfirmingStop, setIsConfirmingStop] = useState<boolean>(false)
   const [isStopping, setIsStopping] = useState<boolean>(false)
 
@@ -448,13 +443,10 @@ export function LiveSessionScreen({
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800 pt-6">
             <button
               type="button"
-              onClick={() => setShowOrderStubInfo((prev) => !prev)}
-              className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border border-zinc-700 bg-zinc-800/90 px-5 py-3 text-xs font-bold text-zinc-200 transition hover:border-violet-500/40 hover:bg-zinc-800"
+              onClick={onNavigateMenu}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-violet-500/50 bg-violet-600 px-5 py-3 text-xs font-bold text-white shadow-lg shadow-violet-600/20 transition hover:bg-violet-500"
             >
               <span>{t.orderMoreBtn}</span>
-              <span className="rounded-md border border-violet-400/30 bg-violet-500/20 px-2 py-0.5 text-[10px] font-bold tracking-wider text-violet-300 uppercase">
-                {t.orderMoreSoonBadge}
-              </span>
             </button>
 
             <button
@@ -465,12 +457,6 @@ export function LiveSessionScreen({
               {t.stopEarlyBtn}
             </button>
           </div>
-
-          {showOrderStubInfo && (
-            <div className="mt-4 rounded-2xl border border-violet-500/30 bg-violet-500/10 px-4 py-3 text-xs text-violet-200">
-              {t.orderMoreStubNotice}
-            </div>
-          )}
 
           {isConfirmingStop && (
             <div

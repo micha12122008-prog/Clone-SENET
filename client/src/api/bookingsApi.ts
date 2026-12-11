@@ -453,46 +453,53 @@ export async function confirmServerHeldBookings(
   for (let i = 0; i < input.heldBookings.length; i += 1) {
     let targetHold = input.heldBookings[i]
 
-    // Якщо на кроці 4 клієнт додав допи, яких ще не було в початковому Hold-записі на кроці 3,
-    // перестворюємо запис із допами на сервері перед фінальним confirm
-    if (i === 0 && input.extras.length > 0 && targetHold.extras.length === 0) {
-      await requestOpenApi(
-        `/bookings/${encodeURIComponent(targetHold.id)}/cancel`,
-        {
-          method: 'POST',
-          body: JSON.stringify({ reason: 'Оновлення допів перед підтвердженням' }),
-        },
-      )
+    if (
+      i === 0 &&
+      input.extras.length > 0 &&
+      targetHold.extras.length === 0 &&
+      canModifyBookingByTwoHourRule(targetHold.startTime).allowed
+    ) {
+      try {
+        await requestOpenApi(
+          `/bookings/${encodeURIComponent(targetHold.id)}/cancel`,
+          {
+            method: 'POST',
+            body: JSON.stringify({ reason: 'Оновлення допів перед підтвердженням' }),
+          },
+        )
 
-      const preset = BOOKING_DURATION_PRESETS[input.durationPresetId]
-      const effectiveUserId = await resolveLiveBookingUserId(
-        input.userId ?? targetHold.userId,
-      )
-      const recreatedRes = await requestOpenApi<Record<string, unknown>>(
-        '/bookings',
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            placeId: targetHold.placeId,
-            computerId: targetHold.placeId,
-            tariffId: targetHold.tariffId,
-            startTime: targetHold.startTime,
-            durationHours: preset.occupiedHours,
-            endTime: targetHold.endTime,
-            isPackage3Plus1: preset.isPackage3Plus1,
-            isPaidOnline,
-            isHold: true,
-            ...(effectiveUserId ? { userId: effectiveUserId } : {}),
-            extras: input.extras.map((e) => ({
-              name: e.name,
-              price: e.price,
-              quantity: e.quantity,
-            })),
-            notes: `Оплата: ${input.paymentMethod}`,
-          }),
-        },
-      )
-      targetHold = mapApiBookingToRecord(recreatedRes)
+        const preset = BOOKING_DURATION_PRESETS[input.durationPresetId]
+        const effectiveUserId = await resolveLiveBookingUserId(
+          input.userId ?? targetHold.userId,
+        )
+        const recreatedRes = await requestOpenApi<Record<string, unknown>>(
+          '/bookings',
+          {
+            method: 'POST',
+            body: JSON.stringify({
+              placeId: targetHold.placeId,
+              computerId: targetHold.placeId,
+              tariffId: targetHold.tariffId,
+              startTime: targetHold.startTime,
+              durationHours: preset.occupiedHours,
+              endTime: targetHold.endTime,
+              isPackage3Plus1: preset.isPackage3Plus1,
+              isPaidOnline,
+              isHold: true,
+              ...(effectiveUserId ? { userId: effectiveUserId } : {}),
+              extras: input.extras.map((e) => ({
+                name: e.name,
+                price: e.price,
+                quantity: e.quantity,
+              })),
+              notes: `Оплата: ${input.paymentMethod}`,
+            }),
+          },
+        )
+        targetHold = mapApiBookingToRecord(recreatedRes)
+      } catch {
+        targetHold = input.heldBookings[i]
+      }
     }
 
     const confirmedRes = await requestOpenApi<Record<string, unknown>>(
