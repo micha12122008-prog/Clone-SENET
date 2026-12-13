@@ -127,6 +127,9 @@ const WIZARD_TEXT = {
     refreshBookingsBtn: 'Оновити',
     noBookingsYet: 'У вас поки немає активних бронювань.',
     statusConfirmed: 'Підтверджено',
+    statusWaitingStart: 'Очікування старту',
+    statusInProgress: 'Триває зараз',
+    statusFinished: 'Завершено',
     statusHold: 'Утримується (10 хв)',
     statusCancelled: 'Скасовано',
     paidOnlineBadge: 'Оплачено повністю',
@@ -208,6 +211,9 @@ const WIZARD_TEXT = {
     refreshBookingsBtn: 'Refresh',
     noBookingsYet: 'You do not have any bookings yet.',
     statusConfirmed: 'Confirmed',
+    statusWaitingStart: 'Waiting to Start',
+    statusInProgress: 'In Progress',
+    statusFinished: 'Finished',
     statusHold: 'Held (10 min)',
     statusCancelled: 'Cancelled',
     paidOnlineBadge: 'Paid in Full',
@@ -238,7 +244,15 @@ export function BookingWizardScreen({
 
   const [snapshot, setSnapshot] = useState<CatalogSnapshotData | null>(null)
   const [bookings, setBookings] = useState<ClientBookingRecord[]>([])
+  const [nowMs, setNowMs] = useState<number>(() => Date.now())
   const [step, setStep] = useState<number>(0)
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now())
+    }, 30000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   const [selectedDevice, setSelectedDevice] = useState<DeviceCategory>('PC')
   const [selectedZoneId, setSelectedZoneId] = useState<string>(initialZoneId ?? '')
@@ -1312,16 +1326,59 @@ export function BookingWizardScreen({
           <div className="mt-5 space-y-4">
             {bookings.map((booking) => {
               const ruleCheck = canModifyBookingByTwoHourRule(booking.startTime)
-              const qrMatrix = generateScannableQrMatrix(booking.qrCode)
-              const isConfirmed = booking.status === 'CONFIRMED'
+              const startMs = new Date(booking.startTime).getTime()
+              const endMs = new Date(booking.endTime).getTime()
               const isHold = booking.status === 'HOLD'
-              const isActive = isConfirmed || isHold
+              const isCancelled = booking.status === 'CANCELLED'
+              const isFinished =
+                booking.status === 'COMPLETED' ||
+                (!isCancelled && !isHold && Number.isFinite(endMs) && nowMs >= endMs)
+              const isInProgress =
+                booking.status === 'CONFIRMED' &&
+                Number.isFinite(startMs) &&
+                Number.isFinite(endMs) &&
+                nowMs >= startMs &&
+                nowMs < endMs
+              const isWaitingStart =
+                booking.status === 'CONFIRMED' &&
+                !isFinished &&
+                !isInProgress &&
+                !ruleCheck.allowed
+              const isActionable = !isCancelled && !isFinished && !isInProgress
+              const showRuleBadge = isActionable && !isHold
+              const qrMatrix = !isCancelled && !isFinished
+                ? generateScannableQrMatrix(booking.qrCode)
+                : null
+
+              const badgeStyle = isCancelled
+                ? 'bg-rose-500/20 text-rose-300'
+                : isFinished
+                  ? 'bg-zinc-700/60 text-zinc-300'
+                  : isInProgress
+                    ? 'bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-400/50'
+                    : isWaitingStart
+                      ? 'bg-amber-500/20 text-amber-300'
+                      : isHold
+                        ? 'bg-amber-500/20 text-amber-300'
+                        : 'bg-emerald-500/20 text-emerald-300'
+
+              const badgeLabel = isCancelled
+                ? t.statusCancelled
+                : isFinished
+                  ? t.statusFinished
+                  : isInProgress
+                    ? t.statusInProgress
+                    : isWaitingStart
+                      ? t.statusWaitingStart
+                      : isHold
+                        ? t.statusHold
+                        : t.statusConfirmed
 
               return (
                 <div
                   key={booking.id}
                   className={`rounded-2xl border p-5 transition ${
-                    isActive
+                    !isCancelled && !isFinished
                       ? 'border-zinc-800 bg-zinc-950'
                       : 'border-zinc-800/50 bg-zinc-950/50 opacity-65'
                   }`}
@@ -1330,19 +1387,9 @@ export function BookingWizardScreen({
                     <div className="space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <span
-                          className={`rounded-lg px-2.5 py-0.5 text-xs font-bold ${
-                            isConfirmed
-                              ? 'bg-emerald-500/20 text-emerald-300'
-                              : isHold
-                                ? 'bg-amber-500/20 text-amber-300'
-                                : 'bg-rose-500/20 text-rose-300'
-                          }`}
+                          className={`rounded-lg px-2.5 py-0.5 text-xs font-bold ${badgeStyle}`}
                         >
-                          {isConfirmed
-                            ? t.statusConfirmed
-                            : isHold
-                              ? t.statusHold
-                              : t.statusCancelled}
+                          {badgeLabel}
                         </span>
                         <span className="font-mono text-xs text-zinc-400">
                           ID: {booking.id}
@@ -1351,17 +1398,19 @@ export function BookingWizardScreen({
                           {booking.isPaidOnline ? t.paidOnlineBadge : t.payOnSiteBadge} (
                           {localizePaymentMethod(booking.paymentMethod, locale)})
                         </span>
-                        <span
-                          className={`rounded-lg border px-2.5 py-0.5 text-xs font-semibold ${
-                            ruleCheck.allowed
-                              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                              : 'border-amber-500/40 bg-amber-500/10 text-amber-300'
-                          }`}
-                        >
-                          {ruleCheck.allowed
-                            ? t.ruleAllowedBadge
-                            : `${t.ruleLockedBadge} (${Math.max(0, ruleCheck.minutesUntilStart)} хв)`}
-                        </span>
+                        {showRuleBadge && (
+                          <span
+                            className={`rounded-lg border px-2.5 py-0.5 text-xs font-semibold ${
+                              ruleCheck.allowed
+                                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+                                : 'border-amber-500/40 bg-amber-500/10 text-amber-300'
+                            }`}
+                          >
+                            {ruleCheck.allowed
+                              ? t.ruleAllowedBadge
+                              : `${t.ruleLockedBadge} (${Math.max(0, ruleCheck.minutesUntilStart)} хв)`}
+                          </span>
+                        )}
                       </div>
 
                       <div className="text-base font-extrabold text-white">
@@ -1406,7 +1455,7 @@ export function BookingWizardScreen({
                         </div>
                       )}
 
-                      {isActive && (
+                      {isActionable && (
                         <div className="flex flex-wrap items-center gap-2 pt-2">
                           <button
                             type="button"
@@ -1482,36 +1531,37 @@ export function BookingWizardScreen({
                       )}
                     </div>
 
-                    {/* QR-код броні для чек-іну адміном */}
-                    <div className="flex flex-col items-center gap-1.5">
-                      <div className="rounded-xl border border-violet-500/40 bg-white p-2">
-                        <svg
-                          viewBox={`0 0 ${qrMatrix.length} ${qrMatrix.length}`}
-                          className="h-20 w-20"
-                          shapeRendering="crispEdges"
-                          role="img"
-                          aria-label={`Booking QR ${booking.id}`}
-                        >
-                          {qrMatrix.map((row, rIdx) =>
-                            row.map((cell, cIdx) =>
-                              cell ? (
-                                <rect
-                                  key={`${rIdx}-${cIdx}`}
-                                  x={cIdx}
-                                  y={rIdx}
-                                  width={1}
-                                  height={1}
-                                  fill="#09090b"
-                                />
-                              ) : null,
-                            ),
-                          )}
-                        </svg>
+                    {qrMatrix && (
+                      <div className="flex flex-col items-center gap-1.5">
+                        <div className="rounded-xl border border-violet-500/40 bg-white p-2">
+                          <svg
+                            viewBox={`0 0 ${qrMatrix.length} ${qrMatrix.length}`}
+                            className="h-20 w-20"
+                            shapeRendering="crispEdges"
+                            role="img"
+                            aria-label={`Booking QR ${booking.id}`}
+                          >
+                            {qrMatrix.map((row, rIdx) =>
+                              row.map((cell, cIdx) =>
+                                cell ? (
+                                  <rect
+                                    key={`${rIdx}-${cIdx}`}
+                                    x={cIdx}
+                                    y={rIdx}
+                                    width={1}
+                                    height={1}
+                                    fill="#09090b"
+                                  />
+                                ) : null,
+                              ),
+                            )}
+                          </svg>
+                        </div>
+                        <span className="max-w-[140px] truncate font-mono text-[10px] text-zinc-400">
+                          {booking.qrCode}
+                        </span>
                       </div>
-                      <span className="max-w-[140px] truncate font-mono text-[10px] text-zinc-400">
-                        {booking.qrCode}
-                      </span>
-                    </div>
+                    )}
                   </div>
                 </div>
               )
