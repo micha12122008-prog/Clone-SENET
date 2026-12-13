@@ -105,39 +105,19 @@ export async function createBarOrder(
   input: CreateBarOrderInput,
 ): Promise<CreateBarOrderResult> {
   const paymentMethodValue = input.paymentMethod === 'BALANCE' ? 'BALANCE' : 'CASH'
-  const extendedPayload = {
+  const payload = {
     sessionId: input.sessionId,
-    computerId: input.computerId,
-    placeNumber: input.placeNumber,
-    paymentMethod: paymentMethodValue,
+    paymentType: paymentMethodValue,
     items: input.items.map((line) => ({
-      productId: line.productId,
+      menuItemId: line.productId,
       quantity: line.quantity,
     })),
   }
 
-  let res: Record<string, unknown>
-  try {
-    res = await requestOpenApi<Record<string, unknown>>('/store/orders', {
-      method: 'POST',
-      body: JSON.stringify(extendedPayload),
-    })
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : ''
-    if (!msg.includes('should not exist')) {
-      throw err
-    }
-    res = await requestOpenApi<Record<string, unknown>>('/store/orders', {
-      method: 'POST',
-      body: JSON.stringify({
-        computerId: input.computerId,
-        items: input.items.map((line) => ({
-          productId: line.productId,
-          quantity: line.quantity,
-        })),
-      }),
-    })
-  }
+  const res = await requestOpenApi<Record<string, unknown>>('/store/orders', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
 
   return {
     orderId: readString(res.orderId ?? res.id, `ord-${Date.now()}`),
@@ -267,36 +247,26 @@ export async function markAllInAppNotificationsRead(): Promise<void> {
 export async function submitClientFeedback(
   input: ClientFeedbackInput,
 ): Promise<ClientFeedbackResult> {
+  const cleanMessage = input.message.trim()
+  const formattedMessage = input.topic
+    ? `[${input.topic}] ${cleanMessage}`
+    : cleanMessage
+
   const payload = {
-    topic: input.topic,
+    message: formattedMessage,
     ...(typeof input.rating === 'number' ? { rating: input.rating } : {}),
-    message: input.message.trim(),
   }
 
-  const candidatePaths = ['/feedback', '/notifications/feedback']
-
-  for (const path of candidatePaths) {
-    try {
-      const res = await requestOpenApi<Record<string, unknown>>(path, {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      })
-      return {
-        id: readString(res?.id) || undefined,
-        message: readString(
-          res?.message,
-          'Дякуємо! Ваше повідомлення зворотного зв’язку надіслано.',
-        ),
-      }
-    } catch (err) {
-      const text = err instanceof Error ? err.message : ''
-      if (!text.includes('404') && !text.includes('Cannot POST')) {
-        throw err
-      }
-    }
-  }
+  const res = await requestOpenApi<Record<string, unknown>>('/feedback', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
 
   return {
-    message: 'Дякуємо! Ваше повідомлення збережено та передано адміністратору клубу.',
+    id: readString(res?.id ?? res?.feedbackId) || undefined,
+    message: readString(
+      res?.message,
+      'Дякуємо! Ваше повідомлення зворотного зв’язку надіслано.',
+    ),
   }
 }
