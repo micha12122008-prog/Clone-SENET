@@ -42,3 +42,18 @@ export const orderStatusUrl = (id: string) => `/store/orders/${id}/status`;
 
 //The balance journal (balance_ledger): ADMIN only, { items, total, page, limit }
 export const balanceTransactionsUrl = () => "/payments/transactions";
+
+//week 7: tournaments, the client card and the cash top-up
+//GET /tournaments, POST /tournaments (create); GET /tournaments/:id returns the tournament with its ordered matches and applications
+export const tournamentsUrl = () => "/tournaments";
+export const tournamentUrl = (id: string) => `/tournaments/${id}`;
+//PATCH .../matches/:matchId writes the winner (exists in the week-1 skeleton)
+export const tournamentMatchUrl = (id: string, matchId: string) => `/tournaments/${id}/matches/${matchId}`;
+//BLIND-W7: POST /tournaments/:id/matches (add a row to the ordered match list) is NOT in the week 6 backend; the URL is a guess
+export const tournamentMatchesUrl = (id: string) => `/tournaments/${id}/matches`;
+
+//The client card: GET /users/:id (ADMIN or the client himself); the search itself is `usersUrl()` with ?search= (week 4)
+export const clientUrl = (id: string) => `/users/${id}`;
+
+//Cash top-up from the club desk: ADMIN only, writes the same balance_ledger as the client's training top-up (isCashAdmin = true)
+export const adminTopUpUrl = () => "/payments/admin-top-up";

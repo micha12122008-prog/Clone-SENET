@@ -1,0 +1,1 @@
+export { TournamentsPanel } from "./TournamentsPanel";

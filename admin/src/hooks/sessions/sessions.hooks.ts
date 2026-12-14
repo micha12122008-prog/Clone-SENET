@@ -39,6 +39,21 @@ export function useFinishedSessions() {
     });
 }
 
+//Week 7: the session history of one client (the client card).
+//The backend GET /sessions has no `userId` filter yet (week 6), so the journal is filtered on the admin side by `userId`.
+//BLIND-W7: if the week 7 backend adds `GET /sessions?userId=`, pass it to the service instead of filtering here (the same query key is reused on purpose).
+export function useClientSessions(userId: string | null) {
+    return useQuery({
+        queryKey: queryKeys.sessions.journal(),
+        queryFn: () => SessionsService.listJournal(),
+        enabled: userId !== null,
+        select: (items) =>
+            items
+                .filter((s) => s.userId === userId)
+                .sort((a, b) => b.startTime.localeCompare(a.startTime)),
+    });
+}
+
 //A session changes the place status (вільно/зайнято/бронь), the zone counters and the booking, so all of them become outdated
 function useInvalidateSessionDependants() {
     const queryClient = useQueryClient();
