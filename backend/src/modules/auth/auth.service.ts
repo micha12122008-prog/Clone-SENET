@@ -4,12 +4,14 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import { UsersService } from '../users/users.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { OtpService } from './otp.service';
 import {
   ChangeOtpTargetDto,
@@ -42,6 +44,7 @@ export class AuthService {
     private readonly otpService: OtpService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
 
   /**
@@ -57,6 +60,7 @@ export class AuthService {
     // Автоматична генерація коду OTP для верифікації контакту (телефону або email)
     const targetContact = dto.phone || dto.email;
     const otp = this.otpService.generateOtp(targetContact, 'REGISTRATION');
+    await this.notificationsService?.notifyOtpCode(targetContact, otp.code, 'REGISTRATION');
 
     return {
       message: 'Користувача успішно зареєстровано. Надіслано код підтвердження.',
@@ -96,6 +100,7 @@ export class AuthService {
   async sendOtp(dto: SendOtpDto) {
     const type = dto.type || 'REGISTRATION';
     const otp = this.otpService.generateOtp(dto.target, type);
+    await this.notificationsService?.notifyOtpCode(dto.target, otp.code, type);
 
     return {
       success: true,
@@ -156,6 +161,7 @@ export class AuthService {
 
     const type = dto.type || 'REGISTRATION';
     const otp = this.otpService.changeTarget(oldTarget, newTarget, type);
+    await this.notificationsService?.notifyOtpCode(newTarget, otp.code, type);
 
     return {
       success: true,
@@ -182,6 +188,7 @@ export class AuthService {
     }
 
     const otp = this.otpService.generateOtp(identifier, 'PASSWORD_RESET');
+    await this.notificationsService?.notifyOtpCode(identifier, otp.code, 'PASSWORD_RESET');
 
     return {
       success: true,

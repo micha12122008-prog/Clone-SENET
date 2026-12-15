@@ -17,7 +17,7 @@ export interface InternalLedgerEntry {
   id: string;
   userId: string;
   username?: string;
-  type: 'TOP_UP' | 'SESSION_CHARGE' | 'BOOKING_PREPAY';
+  type: 'TOP_UP' | 'SESSION_CHARGE' | 'BOOKING_PREPAY' | 'STORE_PURCHASE';
   method: PaymentMethod;
   amount: number;
   balanceBefore: number;
@@ -222,7 +222,13 @@ export class PaymentsService {
           id: entry.id,
           userId: entry.userId,
           username: entry.user?.username || null,
-          type: Number(entry.amount) >= 0 ? 'TOP_UP' : 'SESSION_CHARGE',
+          type:
+            Number(entry.amount) >= 0
+              ? 'TOP_UP'
+              : entry.description.toLowerCase().includes('бар') ||
+                  entry.description.toLowerCase().includes('замовлен')
+                ? 'STORE_PURCHASE'
+                : 'SESSION_CHARGE',
           amount: Number(entry.amount),
           balanceBefore: Number(entry.balanceBefore),
           balanceAfter: Number(entry.balanceAfter),
@@ -268,7 +274,13 @@ export class PaymentsService {
 
       return entries.map((entry) => ({
         id: entry.id,
-        type: Number(entry.amount) >= 0 ? 'TOP_UP' : 'SESSION_CHARGE',
+        type:
+          Number(entry.amount) >= 0
+            ? 'TOP_UP'
+            : entry.description.toLowerCase().includes('бар') ||
+                entry.description.toLowerCase().includes('замовлен')
+              ? 'STORE_PURCHASE'
+              : 'SESSION_CHARGE',
         amount: Number(entry.amount),
         balanceBefore: Number(entry.balanceBefore),
         balanceAfter: Number(entry.balanceAfter),
@@ -325,6 +337,53 @@ export class PaymentsService {
         description: params.description,
         isCashAdmin: params.method !== PaymentMethod.BALANCE,
         sessionId: params.sessionId,
+        createdAt: now,
+      });
+    }
+  }
+
+  /**
+   * Запис списання за замовлення в барі у in-memory сховище (коли !prisma.isConnected)
+   */
+  recordInMemoryOrderPayment(params: {
+    userId: string;
+    username?: string;
+    amount: number;
+    balanceBefore: number;
+    balanceAfter: number;
+    method: PaymentMethod;
+    description: string;
+    sessionId?: string | null;
+  }) {
+    if (this.prisma.isConnected || params.amount <= 0) {
+      return;
+    }
+
+    const now = new Date();
+    const paymentId = `pay-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    this.memoryPayments.set(paymentId, {
+      id: paymentId,
+      userId: params.userId,
+      amount: params.amount,
+      method: params.method,
+      sessionId: params.sessionId || null,
+      createdAt: now,
+    });
+
+    if (params.method === PaymentMethod.BALANCE) {
+      const ledgerId = `tx-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+      this.memoryLedger.set(ledgerId, {
+        id: ledgerId,
+        userId: params.userId,
+        username: params.username,
+        type: 'STORE_PURCHASE',
+        method: params.method,
+        amount: -Math.abs(params.amount),
+        balanceBefore: params.balanceBefore,
+        balanceAfter: params.balanceAfter,
+        description: params.description,
+        isCashAdmin: false,
+        sessionId: params.sessionId || null,
         createdAt: now,
       });
     }

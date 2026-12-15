@@ -1,0 +1,1136 @@
+{
+  "info": {
+    "name": "Week 6 - AutoTest & Edge Cases (Obsidian PC CLUB)",
+    "description": "Автоматична Postman-колекція Тижня 6 для запуску кнопкою Run у Postman Collection Runner (або Newman). Усі UUID отримуються динамічно з реальної БД, перевіряються позитивні та негативні кейси (401/403/400/404/409).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api", "type": "string" },
+    { "key": "w6_adminToken", "value": "", "type": "string" },
+    { "key": "w6_clientToken", "value": "", "type": "string" },
+    { "key": "w6_client2Token", "value": "", "type": "string" },
+    { "key": "w6_clientId", "value": "", "type": "string" },
+    { "key": "w6_clientPhone", "value": "", "type": "string" },
+    { "key": "w6_freePlaceId1", "value": "", "type": "string" },
+    { "key": "w6_tariffId", "value": "", "type": "string" },
+    { "key": "w6_dymochokId", "value": "", "type": "string" },
+    { "key": "w6_dymochokPrice", "value": "", "type": "string" },
+    { "key": "w6_sodaId", "value": "", "type": "string" },
+    { "key": "w6_createdMenuItemId", "value": "", "type": "string" },
+    { "key": "w6_sessionId", "value": "", "type": "string" },
+    { "key": "w6_orderId", "value": "", "type": "string" },
+    { "key": "w6_cashOrderId", "value": "", "type": "string" },
+    { "key": "w6_bookingId", "value": "", "type": "string" },
+    { "key": "w6_bookingStartTime", "value": "", "type": "string" },
+    { "key": "w6_notificationId", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "0. Setup (Login & Dynamic Real IDs)",
+      "item": [
+        {
+          "name": "Login Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 201', () => pm.expect([200, 201]).to.include(pm.response.code));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has admin accessToken', () => pm.expect(json.data && json.data.accessToken).to.be.a('string'));",
+                  "if (json.data && json.data.accessToken) {",
+                  "  pm.collectionVariables.set('w6_adminToken', json.data.accessToken);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"admin@obsidianclub.ua\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Login Client 1 (s1mple_pro)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 201', () => pm.expect([200, 201]).to.include(pm.response.code));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has client1 accessToken', () => pm.expect(json.data && json.data.accessToken).to.be.a('string'));",
+                  "if (json.data && json.data.accessToken) {",
+                  "  const setVar = (k, v) => pm.collectionVariables.set(k, v);",
+                  "  setVar('w6_clientToken', json.data.accessToken);",
+                  "  setVar('w6_clientId', json.data.user.id);",
+                  "  setVar('w6_clientPhone', json.data.user.phone);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"player1@gmail.com\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Login Client 2 (b1t_clutch)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 201', () => pm.expect([200, 201]).to.include(pm.response.code));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has client2 accessToken', () => pm.expect(json.data && json.data.accessToken).to.be.a('string'));",
+                  "if (json.data && json.data.accessToken) {",
+                  "  pm.collectionVariables.set('w6_client2Token', json.data.accessToken);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"player2@gmail.com\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Fetch Free Place",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const places = pm.response.json().data || [];",
+                  "const free = places.filter(p => p.status === 'вільно');",
+                  "pm.test('At least 1 free place exists', () => pm.expect(free.length).to.be.at.least(1));",
+                  "if (free.length > 0) {",
+                  "  pm.collectionVariables.set('w6_freePlaceId1', free[0].id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/computers"
+          }
+        },
+        {
+          "name": "Fetch Tariffs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const tariffs = pm.response.json().data || [];",
+                  "pm.test('At least 1 tariff exists', () => pm.expect(tariffs.length).to.be.at.least(1));",
+                  "if (tariffs.length > 0) {",
+                  "  pm.collectionVariables.set('w6_tariffId', tariffs[0].id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/tariffs"
+          }
+        },
+        {
+          "name": "Fetch Menu (7 Categories, Димочок & Promo)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json().data || {};",
+                  "pm.test('Has static promo string', () => pm.expect(data.promo).to.be.a('string').and.not.empty);",
+                  "const expectedCats = ['Кава', 'Енергетики', 'Газовані напої', 'Чай', 'Снеки', 'Фастфуд', 'Десерти'];",
+                  "pm.test('Has all 7 categories', () => {",
+                  "  expectedCats.forEach(c => pm.expect(data.categories || []).to.include(c));",
+                  "});",
+                  "const items = data.items || [];",
+                  "const dymochok = items.find(i => i.name === 'Димочок');",
+                  "const soda = items.find(i => i.category === 'Газовані напої');",
+                  "pm.test('Has Димочок in menu', () => pm.expect(dymochok).to.be.an('object'));",
+                  "pm.test('Has soda in menu', () => pm.expect(soda).to.be.an('object'));",
+                  "if (dymochok && soda) {",
+                  "  const setVar = (k, v) => pm.collectionVariables.set(k, v);",
+                  "  setVar('w6_dymochokId', dymochok.id);",
+                  "  setVar('w6_dymochokPrice', String(dymochok.price));",
+                  "  setVar('w6_sodaId', soda.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/store/menu"
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Security & Negative Tests (401/403/400/404)",
+      "item": [
+        {
+          "name": "[401] Notifications without Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Returns 401 Unauthorized', () => pm.response.to.have.status(401));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/notifications"
+          }
+        },
+        {
+          "name": "[401] Create Order without Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Returns 401 Unauthorized', () => pm.response.to.have.status(401));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [{ \"menuItemId\": \"{{w6_dymochokId}}\", \"quantity\": 1 }]\n}"
+            },
+            "url": "{{baseUrl}}/store/orders"
+          }
+        },
+        {
+          "name": "[403] Client tries Admin Create Menu Item",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Returns 403 Forbidden', () => pm.response.to.have.status(403));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_clientToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Forbidden Drink\",\n  \"category\": \"Кава\",\n  \"price\": 50\n}"
+            },
+            "url": "{{baseUrl}}/store/menu"
+          }
+        },
+        {
+          "name": "[403] Client tries Admin Orders Queue",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Returns 403 Forbidden', () => pm.response.to.have.status(403));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w6_clientToken}}" }],
+            "url": "{{baseUrl}}/store/orders"
+          }
+        },
+        {
+          "name": "[403] Client tries Admin Broadcast",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Returns 403 Forbidden', () => pm.response.to.have.status(403));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_clientToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Spam\",\n  \"message\": \"Forbidden\"\n}"
+            },
+            "url": "{{baseUrl}}/notifications/broadcast"
+          }
+        },
+        {
+          "name": "[403] Client tries Admin Feedback List",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Returns 403 Forbidden', () => pm.response.to.have.status(403));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w6_clientToken}}" }],
+            "url": "{{baseUrl}}/feedback"
+          }
+        },
+        {
+          "name": "[400] Order Outside Active Session should fail",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Returns 400 Bad Request when no active session', () => pm.response.to.have.status(400));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_client2Token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentType\": \"BALANCE\",\n  \"items\": [\n    { \"menuItemId\": \"{{w6_dymochokId}}\", \"quantity\": 1 }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/store/orders"
+          }
+        },
+        {
+          "name": "[404] Update Status of Non-Existent Order",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Returns 404 Not Found', () => pm.response.to.have.status(404));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"preparing\"\n}"
+            },
+            "url": "{{baseUrl}}/store/orders/00000000-0000-0000-0000-000000000000/status"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Menu CRUD Lifecycle (Admin)",
+      "item": [
+        {
+          "name": "Create Menu Item (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const data = pm.response.json().data;",
+                  "pm.test('Category is Чай', () => pm.expect(data && data.category).to.eql('Чай'));",
+                  "if (data && data.id) {",
+                  "  pm.collectionVariables.set('w6_createdMenuItemId', data.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Матча Тонік (AutoTest)\",\n  \"category\": \"Чай\",\n  \"description\": \"Тимчасова тестова позиція\",\n  \"price\": 85\n}"
+            },
+            "url": "{{baseUrl}}/store/menu"
+          }
+        },
+        {
+          "name": "Update Menu Item (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json().data;",
+                  "pm.test('Price updated to 95', () => pm.expect(data && data.price).to.eql(95));",
+                  "pm.test('isAvailable updated to false', () => pm.expect(data && data.isAvailable).to.eql(false));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": 95,\n  \"isAvailable\": false\n}"
+            },
+            "url": "{{baseUrl}}/store/menu/{{w6_createdMenuItemId}}"
+          }
+        },
+        {
+          "name": "Delete Menu Item (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json().data;",
+                  "pm.test('Deleted is true', () => pm.expect(data && data.deleted).to.eql(true));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w6_adminToken}}" }],
+            "url": "{{baseUrl}}/store/menu/{{w6_createdMenuItemId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Full Bar Order & Status Sync Flow (Session -> Balance -> Statuses)",
+      "item": [
+        {
+          "name": "Top-Up Client Balance (+300 UAH)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_clientToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 300,\n  \"method\": \"CARD\"\n}"
+            },
+            "url": "{{baseUrl}}/payments/top-up"
+          }
+        },
+        {
+          "name": "Start Active Session (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const data = pm.response.json().data;",
+                  "if (data && data.sessionId) {",
+                  "  pm.collectionVariables.set('w6_sessionId', data.sessionId);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"computerId\": \"{{w6_freePlaceId1}}\",\n  \"tariffId\": \"{{w6_tariffId}}\",\n  \"userId\": \"{{w6_clientId}}\",\n  \"customDurationMinutes\": 60\n}"
+            },
+            "url": "{{baseUrl}}/sessions/start"
+          }
+        },
+        {
+          "name": "Create Order From Balance (Auto Place & Zone from Session)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const data = pm.response.json().data || {};",
+                  "const expectedSessionId = pm.collectionVariables.get('w6_sessionId') || pm.environment.get('w6_sessionId');",
+                  "pm.test('sessionId matches active session', () => pm.expect(data.sessionId).to.eql(expectedSessionId));",
+                  "pm.test('placeNumber and placeName substituted', () => {",
+                  "  pm.expect(data.placeNumber).to.be.a('number');",
+                  "  pm.expect(data.placeName).to.be.a('string').and.not.empty;",
+                  "});",
+                  "pm.test('zoneName substituted', () => pm.expect(data.zoneName).to.be.a('string').and.not.empty);",
+                  "pm.test('Initial status is new', () => pm.expect(data.status).to.eql('new'));",
+                  "if (data.id) {",
+                  "  pm.collectionVariables.set('w6_orderId', data.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_clientToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentType\": \"BALANCE\",\n  \"items\": [\n    { \"menuItemId\": \"{{w6_dymochokId}}\", \"quantity\": 1 }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/store/orders"
+          }
+        },
+        {
+          "name": "Verify Bar Deduction in balance_ledger",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const list = pm.response.json().data || [];",
+                  "const dymochokPrice = Number(pm.collectionVariables.get('w6_dymochokPrice') || pm.environment.get('w6_dymochokPrice'));",
+                  "const found = list.some(tx => tx.amount === -dymochokPrice && tx.description.includes('Замовлення в барі'));",
+                  "pm.test('Balance ledger contains bar order deduction', () => pm.expect(found).to.eql(true));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w6_clientToken}}" }],
+            "url": "{{baseUrl}}/payments/transactions/my"
+          }
+        },
+        {
+          "name": "Create On-Site Cash Order (Alias /api/orders)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const data = pm.response.json().data || {};",
+                  "pm.test('paymentType is CASH', () => pm.expect(data.paymentType).to.eql('CASH'));",
+                  "pm.test('status is new', () => pm.expect(data.status).to.eql('new'));",
+                  "if (data.id) {",
+                  "  pm.collectionVariables.set('w6_cashOrderId', data.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_clientToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentType\": \"CASH\",\n  \"items\": [\n    { \"productId\": \"{{w6_sodaId}}\", \"quantity\": 1 }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/orders"
+          }
+        },
+        {
+          "name": "Admin Queue Shows New Order",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const list = pm.response.json().data || [];",
+                  "const orderId = pm.collectionVariables.get('w6_orderId') || pm.environment.get('w6_orderId');",
+                  "pm.test('Order is in admin queue', () => pm.expect(list.some(o => o.id === orderId)).to.eql(true));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w6_adminToken}}" }],
+            "url": "{{baseUrl}}/store/orders?status=new"
+          }
+        },
+        {
+          "name": "Admin Moves Order: new -> preparing",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json().data || {};",
+                  "pm.test('Status is preparing', () => pm.expect(data.status).to.eql('preparing'));",
+                  "pm.test('Ukrainian label is готується', () => pm.expect(data.statusLabel).to.eql('готується'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"preparing\"\n}"
+            },
+            "url": "{{baseUrl}}/store/orders/{{w6_orderId}}/status"
+          }
+        },
+        {
+          "name": "[409] Duplicate Status Transition should fail",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Returns 409 Conflict', () => pm.response.to.have.status(409));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"preparing\"\n}"
+            },
+            "url": "{{baseUrl}}/store/orders/{{w6_orderId}}/status"
+          }
+        },
+        {
+          "name": "Admin Moves Order: preparing -> issued",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json().data || {};",
+                  "pm.test('Status is issued', () => pm.expect(data.status).to.eql('issued'));",
+                  "pm.test('Ukrainian label is видано', () => pm.expect(data.statusLabel).to.eql('видано'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"issued\"\n}"
+            },
+            "url": "{{baseUrl}}/orders/{{w6_orderId}}/status"
+          }
+        },
+        {
+          "name": "[400] Backward Status Transition (issued -> new) should fail",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Returns 400 Bad Request', () => pm.response.to.have.status(400));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"new\"\n}"
+            },
+            "url": "{{baseUrl}}/store/orders/{{w6_orderId}}/status"
+          }
+        },
+        {
+          "name": "Client Reads Same Unified Status (issued)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const list = pm.response.json().data || [];",
+                  "const orderId = pm.collectionVariables.get('w6_orderId') || pm.environment.get('w6_orderId');",
+                  "const order = list.find(o => o.id === orderId);",
+                  "pm.test('Client sees status issued', () => pm.expect(order && order.status).to.eql('issued'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w6_clientToken}}" }],
+            "url": "{{baseUrl}}/store/orders/my"
+          }
+        },
+        {
+          "name": "Stop Client Session (Triggers Next Visit Notification)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const data = pm.response.json().data || {};",
+                  "pm.test('Session status FINISHED', () => pm.expect(data.status).to.eql('FINISHED'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_clientToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentMethod\": \"BALANCE\"\n}"
+            },
+            "url": "{{baseUrl}}/sessions/{{w6_sessionId}}/stop"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. In-App Notifications (OTP, Booking, Order, Next Visit) & Read",
+      "item": [
+        {
+          "name": "Trigger OTP In-App Notification",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json().data || {};",
+                  "pm.test('Dev OTP code returned', () => pm.expect(data.code).to.be.a('string'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"target\": \"{{w6_clientPhone}}\",\n  \"type\": \"PASSWORD_RESET\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/otp/send"
+          }
+        },
+        {
+          "name": "Create Booking (Triggers Booking Notification)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const startIso = new Date(Date.now() + 140 * 3600 * 1000).toISOString();",
+                  "pm.collectionVariables.set('w6_bookingStartTime', startIso);"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const data = pm.response.json().data || {};",
+                  "if (data.id) {",
+                  "  pm.collectionVariables.set('w6_bookingId', data.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_clientToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"placeId\": \"{{w6_freePlaceId1}}\",\n  \"tariffId\": \"{{w6_tariffId}}\",\n  \"startTime\": \"{{w6_bookingStartTime}}\",\n  \"durationHours\": 1\n}"
+            },
+            "url": "{{baseUrl}}/bookings"
+          }
+        },
+        {
+          "name": "Cancel Test Booking (Cleanup & Cancel Notification)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_clientToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"AutoTest cleanup\"\n}"
+            },
+            "url": "{{baseUrl}}/bookings/{{w6_bookingId}}/cancel"
+          }
+        },
+        {
+          "name": "Client Gets All Expected In-App Notification Types",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json().data || {};",
+                  "const items = data.items || [];",
+                  "const types = items.map(n => n.type);",
+                  "pm.test('Has ORDER notification', () => pm.expect(types).to.include('ORDER'));",
+                  "pm.test('Has BOOKING notification', () => pm.expect(types).to.include('BOOKING'));",
+                  "pm.test('Has OTP notification', () => pm.expect(types).to.include('OTP'));",
+                  "pm.test('Has NEXT_VISIT notification', () => pm.expect(types).to.include('NEXT_VISIT'));",
+                  "const unread = items.find(n => !n.isRead);",
+                  "if (unread) {",
+                  "  pm.collectionVariables.set('w6_notificationId', unread.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w6_clientToken}}" }],
+            "url": "{{baseUrl}}/notifications"
+          }
+        },
+        {
+          "name": "[403] Client 2 cannot mark Client 1 Notification as Read",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Returns 403 Forbidden', () => pm.response.to.have.status(403));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w6_client2Token}}" }],
+            "url": "{{baseUrl}}/notifications/{{w6_notificationId}}/read"
+          }
+        },
+        {
+          "name": "Client 1 Marks Notification as Read",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json().data || {};",
+                  "pm.test('isRead is true', () => pm.expect(data.isRead).to.eql(true));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w6_clientToken}}" }],
+            "url": "{{baseUrl}}/notifications/{{w6_notificationId}}/read"
+          }
+        },
+        {
+          "name": "Client 1 Marks All Notifications as Read",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const data = pm.response.json().data || {};",
+                  "pm.test('success is true', () => pm.expect(data.success).to.eql(true));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w6_clientToken}}" }],
+            "url": "{{baseUrl}}/notifications/read-all"
+          }
+        },
+        {
+          "name": "Verify unreadCount is 0 after read-all",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json().data || {};",
+                  "pm.test('unreadCount is 0', () => pm.expect(data.unreadCount).to.eql(0));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w6_clientToken}}" }],
+            "url": "{{baseUrl}}/notifications"
+          }
+        },
+        {
+          "name": "Admin Sends Broadcast Notification",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const data = pm.response.json().data || {};",
+                  "pm.test('Sent to at least 2 clients', () => pm.expect(data.sentToUsersCount).to.be.at.least(2));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Акція тижня у барі\",\n  \"message\": \"Знижка 15% на комбо під час активної сесії!\"\n}"
+            },
+            "url": "{{baseUrl}}/notifications/broadcast"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Session Review & Simple Feedback Form",
+      "item": [
+        {
+          "name": "Leave Session Review (Client)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const data = pm.response.json().data || {};",
+                  "pm.test('Rating is 5', () => pm.expect(data.rating).to.eql(5));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_clientToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 5,\n  \"comment\": \"AutoTest: Димочок і сервіс на висоті!\"\n}"
+            },
+            "url": "{{baseUrl}}/sessions/{{w6_sessionId}}/review"
+          }
+        },
+        {
+          "name": "Submit Simple Feedback Form (Client)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const data = pm.response.json().data || {};",
+                  "pm.test('Has confirmation message', () => pm.expect(data.confirmation).to.be.a('string'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{w6_clientToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 5,\n  \"message\": \"AutoTest: Проста форма зворотного зв’язку працює.\"\n}"
+            },
+            "url": "{{baseUrl}}/feedback"
+          }
+        },
+        {
+          "name": "Admin Reads All Reviews & Feedback",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const list = pm.response.json().data || [];",
+                  "pm.test('Contains SESSION_REVIEW and FEEDBACK', () => {",
+                  "  const types = list.map(x => x.type);",
+                  "  pm.expect(types).to.include('SESSION_REVIEW');",
+                  "  pm.expect(types).to.include('FEEDBACK');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w6_adminToken}}" }],
+            "url": "{{baseUrl}}/feedback"
+          }
+        }
+      ]
+    }
+  ]
+}

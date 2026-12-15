@@ -1,46 +1,167 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsArray, IsEnum, IsNotEmpty, IsNumber, IsOptional, IsString, Min } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { OrderStatus, PaymentMethod } from '@prisma/client';
+import { Type } from 'class-transformer';
+import {
+  ArrayMinSize,
+  IsArray,
+  IsBoolean,
+  IsEnum,
+  IsIn,
+  IsInt,
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsString,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
 
-export class CreateProductDto {
-  @ApiProperty({ example: 'Monster Energy 0.5L', description: 'Назва товару' })
+export const MENU_CATEGORIES = [
+  'Кава',
+  'Енергетики',
+  'Газовані напої',
+  'Чай',
+  'Снеки',
+  'Фастфуд',
+  'Десерти',
+] as const;
+
+export type MenuCategory = (typeof MENU_CATEGORIES)[number];
+
+export class CreateMenuItemDto {
+  @ApiProperty({ example: 'Димочок', description: 'Назва позиції меню' })
   @IsString()
   @IsNotEmpty()
+  @MaxLength(120)
   name: string;
 
-  @ApiProperty({ example: 'DRINKS', enum: ['DRINKS', 'SNACKS', 'MERCH', 'SERVICES'] })
-  @IsEnum(['DRINKS', 'SNACKS', 'MERCH', 'SERVICES'])
-  category: string;
+  @ApiProperty({
+    example: 'Енергетики',
+    enum: MENU_CATEGORIES,
+    description: 'Категорія меню згідно з ТЗ',
+  })
+  @IsString()
+  @IsIn(MENU_CATEGORIES)
+  category: MenuCategory;
 
-  @ApiProperty({ example: 65.0, description: 'Ціна' })
+  @ApiPropertyOptional({
+    example: 'Охолоджений енергетичний напій 0.5л',
+    description: 'Опис позиції',
+  })
+  @IsString()
+  @IsOptional()
+  @MaxLength(500)
+  description?: string;
+
+  @ApiProperty({ example: 65.0, description: 'Ціна в грн' })
   @IsNumber()
-  @Min(1)
+  @Min(0.01)
   price: number;
 
-  @ApiProperty({ example: 50, description: 'Кількість на складі' })
+  @ApiPropertyOptional({ example: true, description: 'Чи доступна позиція до замовлення' })
+  @IsBoolean()
+  @IsOptional()
+  isAvailable?: boolean;
+}
+
+export class UpdateMenuItemDto {
+  @ApiPropertyOptional({ example: 'Капучино XL', description: 'Назва позиції меню' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(120)
+  @IsOptional()
+  name?: string;
+
+  @ApiPropertyOptional({
+    example: 'Кава',
+    enum: MENU_CATEGORIES,
+    description: 'Категорія меню',
+  })
+  @IsString()
+  @IsIn(MENU_CATEGORIES)
+  @IsOptional()
+  category?: MenuCategory;
+
+  @ApiPropertyOptional({ example: 'Оновлений опис', description: 'Опис позиції' })
+  @IsString()
+  @IsOptional()
+  @MaxLength(500)
+  description?: string;
+
+  @ApiPropertyOptional({ example: 75.0, description: 'Ціна в грн' })
   @IsNumber()
-  @Min(0)
-  stockQuantity: number;
+  @Min(0.01)
+  @IsOptional()
+  price?: number;
+
+  @ApiPropertyOptional({ example: false, description: 'Чи доступна позиція' })
+  @IsBoolean()
+  @IsOptional()
+  isAvailable?: boolean;
 }
 
 export class OrderItemDto {
-  @ApiProperty({ example: 'prod-1', description: 'ID товару' })
+  @ApiPropertyOptional({ example: 'menu-energy-1', description: 'ID позиції меню' })
   @IsString()
-  @IsNotEmpty()
-  productId: string;
+  @IsOptional()
+  menuItemId?: string;
 
-  @ApiProperty({ example: 2, description: 'Кількість' })
-  @IsNumber()
+  @ApiPropertyOptional({
+    example: 'menu-energy-1',
+    description: 'Аліас для menuItemId для сумісності',
+  })
+  @IsString()
+  @IsOptional()
+  productId?: string;
+
+  @ApiProperty({ example: 2, description: 'Кількість одиниць', minimum: 1 })
+  @IsInt()
   @Min(1)
   quantity: number;
 }
 
 export class CreateOrderDto {
-  @ApiProperty({ example: 'comp-2', description: 'Номер або ID ПК для доставки', required: false })
+  @ApiPropertyOptional({
+    example: 'sess-123',
+    description: 'ID активної сесії (опціонально для ADMIN; клієнту підставляється автоматично)',
+  })
   @IsString()
   @IsOptional()
-  computerId?: string;
+  sessionId?: string;
+
+  @ApiPropertyOptional({
+    example: 'BALANCE',
+    enum: ['BALANCE', 'CASH', 'CARD'],
+    description: 'Спосіб оплати: BALANCE (з балансу) або CASH/CARD (на місці)',
+  })
+  @IsEnum(PaymentMethod)
+  @IsOptional()
+  paymentType?: PaymentMethod;
+
+  @ApiPropertyOptional({
+    example: 'BALANCE',
+    enum: ['BALANCE', 'CASH', 'CARD'],
+    description: 'Аліас для paymentType',
+  })
+  @IsEnum(PaymentMethod)
+  @IsOptional()
+  paymentMethod?: PaymentMethod;
 
   @ApiProperty({ type: [OrderItemDto] })
   @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => OrderItemDto)
   items: OrderItemDto[];
+}
+
+export class UpdateOrderStatusDto {
+  @ApiProperty({
+    example: OrderStatus.preparing,
+    enum: OrderStatus,
+    description: 'Єдиний статус замовлення: new, preparing, issued',
+  })
+  @IsEnum(OrderStatus)
+  status: OrderStatus;
 }
