@@ -24,7 +24,9 @@ import { OpenApiStubView } from './components/OpenApiStubView'
 import { OtpScreen } from './components/OtpScreen'
 import { PasswordResetScreen } from './components/PasswordResetScreen'
 import { RegisterScreen } from './components/RegisterScreen'
+import { SettingsScreen } from './components/SettingsScreen'
 import { SplashScreen } from './components/SplashScreen'
+import { TournamentsScreen } from './components/TournamentsScreen'
 import { localizeDynamicText } from './i18n/localizeDynamicText'
 import { SHELL_LABELS, type ShellLocale } from './i18n/shellLabels'
 import type { AuthSession, AuthUserDto, DevOtpResult } from './types/auth'
@@ -33,10 +35,12 @@ import type { OpenApiSkeletonState } from './types/openapi'
 type ClientScreenView =
   | 'home'
   | 'catalog'
+  | 'tournaments'
   | 'booking'
   | 'session'
   | 'menu'
   | 'notifications'
+  | 'settings'
   | 'splash'
   | 'onboarding'
   | 'login'
@@ -71,6 +75,7 @@ export function App() {
   const [bookingZoneId, setBookingZoneId] = useState<string | null>(null)
   const [bookingPlaceId, setBookingPlaceId] = useState<string | null>(null)
   const [unreadNotificationsCount, setUnreadNotificationsCount] = useState<number>(0)
+  const [joinedTournamentIds, setJoinedTournamentIds] = useState<string[]>([])
 
   const loadSkeletonData = useCallback(async () => {
     setIsLoadingApi(true)
@@ -169,6 +174,15 @@ export function App() {
     setActiveView('notifications')
   }
 
+  const handleOpenSettings = () => {
+    if (!authSession) {
+      setLoginNotice(authRequiredNotice)
+      setActiveView('login')
+      return
+    }
+    setActiveView('settings')
+  }
+
   return (
     <div className="flex min-h-svh flex-col bg-zinc-950 text-zinc-100">
       <header className="sticky top-0 z-30 border-b border-zinc-800/90 bg-zinc-950/90 backdrop-blur-md">
@@ -217,6 +231,18 @@ export function App() {
               }`}
             >
               {labels.navCatalog}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveView('tournaments')}
+              className={`cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                activeView === 'tournaments'
+                  ? 'bg-violet-600 text-white shadow-sm shadow-violet-600/30'
+                  : 'text-zinc-300 hover:bg-zinc-900 hover:text-white'
+              }`}
+            >
+              {labels.navTournaments}
             </button>
 
             {authSession && (
@@ -328,17 +354,31 @@ export function App() {
             </button>
 
             {authSession && (
-              <button
-                type="button"
-                onClick={() => setActiveView('cabinet')}
-                className={`cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition ${
-                  activeView === 'cabinet'
-                    ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/30'
-                    : 'border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
-                }`}
-              >
-                {labels.navCabinet}
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => setActiveView('cabinet')}
+                  className={`cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                    activeView === 'cabinet'
+                      ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/30'
+                      : 'border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
+                  }`}
+                >
+                  {labels.navCabinet}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleOpenSettings}
+                  className={`cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                    activeView === 'settings'
+                      ? 'bg-violet-600 text-white shadow-sm shadow-violet-600/30'
+                      : 'text-zinc-300 hover:bg-zinc-900 hover:text-white'
+                  }`}
+                >
+                  {labels.navSettings}
+                </button>
+              </>
             )}
 
             <button
@@ -423,6 +463,38 @@ export function App() {
             isAuthenticated={Boolean(authSession)}
             onBackToHome={() => setActiveView('home')}
             onBookPlace={(zoneId, placeId) => handleOpenBookingWizard(zoneId, placeId)}
+          />
+        )}
+
+        {activeView === 'tournaments' && (
+          <TournamentsScreen
+            locale={shellLocale}
+            session={authSession}
+            onNavigateHome={() => setActiveView('home')}
+            onNavigateProfile={() => setActiveView('cabinet')}
+            onRequireLogin={() => {
+              setLoginNotice(authRequiredNotice)
+              setActiveView('login')
+            }}
+            onBalanceDelta={(delta) =>
+              setAuthSession((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      user: {
+                        ...prev.user,
+                        balance: Math.max(0, Number(prev.user.balance ?? 0) + delta),
+                      },
+                    }
+                  : prev,
+              )
+            }
+            onTournamentJoined={(tournamentId) =>
+              setJoinedTournamentIds((prev) =>
+                prev.includes(tournamentId) ? prev : [...prev, tournamentId],
+              )
+            }
+            joinedTournamentIds={joinedTournamentIds}
           />
         )}
 
@@ -586,6 +658,28 @@ export function App() {
                 prev ? { ...prev, user: { ...prev.user, balance: newBalance } } : prev,
               )
             }
+            onUserUpdated={(patch) =>
+              setAuthSession((prev) =>
+                prev ? { ...prev, user: { ...prev.user, ...patch } } : prev,
+              )
+            }
+            onNavigateTournaments={() => setActiveView('tournaments')}
+            onNavigateSettings={handleOpenSettings}
+            joinedTournamentIds={joinedTournamentIds}
+          />
+        )}
+
+        {activeView === 'settings' && authSession && (
+          <SettingsScreen
+            locale={shellLocale}
+            session={authSession}
+            onNavigateProfile={() => setActiveView('cabinet')}
+            onUserUpdated={(patch) =>
+              setAuthSession((prev) =>
+                prev ? { ...prev, user: { ...prev.user, ...patch } } : prev,
+              )
+            }
+            onLogout={handleLogout}
           />
         )}
 
