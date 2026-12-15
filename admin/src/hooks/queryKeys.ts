@@ -34,4 +34,16 @@ export const queryKeys = {
         all: ["clients"] as const,
         search: (search: string) => ["clients", "search", search] as const,
     },
+    menu: {
+        all: ["menu"] as const,
+        list: () => ["menu", "list"] as const,
+    },
+    orders: {
+        all: ["orders"] as const,
+        list: () => ["orders", "list"] as const,
+    },
+    balance: {
+        all: ["balance"] as const,
+        journal: () => ["balance", "journal"] as const,
+    },
 };
