@@ -1,13 +1,17 @@
 import {
   BadRequestException,
   ConflictException,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
   Optional,
+  forwardRef,
 } from '@nestjs/common';
 import { OrderStatus, PaymentMethod, UserRole } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import { DRINK_MENU_CATEGORIES } from '../achievements/achievements.constants';
+import { AchievementsService } from '../achievements/achievements.service';
 import { ComputersService } from '../computers/computers.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PaymentsService } from '../payments/payments.service';
@@ -92,6 +96,9 @@ export class StoreService {
     private readonly zonesService: ZonesService,
     private readonly paymentsService: PaymentsService,
     @Optional() private readonly notificationsService?: NotificationsService,
+    @Optional()
+    @Inject(forwardRef(() => AchievementsService))
+    private readonly achievementsService?: AchievementsService,
   ) {
     this.initDefaultMenu();
   }
@@ -594,6 +601,26 @@ export class StoreService {
         totalAmount: created.formatted.totalAmount,
       });
 
+      if (created.formatted.userId && created.formatted.sessionId) {
+        const sessionOrders = await this.prisma.order.findMany({
+          where: { sessionId: created.formatted.sessionId },
+          include: { items: { include: { menuItem: true } } },
+        });
+        const totalDrinks = sessionOrders.reduce((acc, ord) => {
+          const ordDrinks = ord.items.reduce((sum, item) => {
+            if (DRINK_MENU_CATEGORIES.has(item.menuItem?.category || '')) {
+              return sum + item.quantity;
+            }
+            return sum;
+          }, 0);
+          return acc + ordDrinks;
+        }, 0);
+        await this.achievementsService?.evaluateSessionDrinksAchievement(
+          created.formatted.userId,
+          totalDrinks,
+        );
+      }
+
       return {
         ...created.formatted,
         ...(created.newBalance !== null ? { newBalance: created.newBalance } : {}),
@@ -734,6 +761,24 @@ export class StoreService {
       zoneName: order.zoneName,
       totalAmount: order.totalAmount,
     });
+
+    if (order.userId && order.sessionId) {
+      const totalDrinks = Array.from(this.memoryOrders.values())
+        .filter((o) => o.sessionId === order.sessionId)
+        .reduce((acc, ord) => {
+          const ordDrinks = ord.items.reduce((sum, item) => {
+            if (DRINK_MENU_CATEGORIES.has(item.category)) {
+              return sum + item.quantity;
+            }
+            return sum;
+          }, 0);
+          return acc + ordDrinks;
+        }, 0);
+      await this.achievementsService?.evaluateSessionDrinksAchievement(
+        order.userId,
+        totalDrinks,
+      );
+    }
 
     return {
       ...this.formatMemoryOrder(order),

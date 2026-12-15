@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { PaymentMethod, PlaceStatus, UserRole } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import { AchievementsService } from '../achievements/achievements.service';
 import { BookingsService } from '../bookings/bookings.service';
 import { ComputersService } from '../computers/computers.service';
 import { normalizeToUkrainianStatus } from '../computers/enums/place-status.enum';
@@ -94,6 +95,9 @@ export class SessionsService {
     @Inject(forwardRef(() => PaymentsService))
     private readonly paymentsService: PaymentsService,
     @Optional() private readonly notificationsService?: NotificationsService,
+    @Optional()
+    @Inject(forwardRef(() => AchievementsService))
+    private readonly achievementsService?: AchievementsService,
   ) {}
 
   /**
@@ -154,11 +158,12 @@ export class SessionsService {
   }
 
   /**
-   * Журнал усіх сесій клубу (для адміністратора)
+   * Журнал усіх сесій клубу (або історія конкретного клієнта при передачі userId)
    */
-  async findAll() {
+  async findAll(userId?: string) {
     if (this.prisma.isConnected) {
       const sessions = await this.prisma.session.findMany({
+        where: userId ? { userId } : undefined,
         include: {
           place: { include: { zone: true } },
           user: { select: { id: true, username: true, phone: true } },
@@ -206,11 +211,20 @@ export class SessionsService {
 
     const results = [];
     for (const s of this.memorySessions.values()) {
-      results.push(await this.formatMemorySession(s));
+      if (!userId || s.userId === userId) {
+        results.push(await this.formatMemorySession(s));
+      }
     }
     return results.sort(
       (a, b) => b.startTime.getTime() - a.startTime.getTime(),
     );
+  }
+
+  /**
+   * Історія власних сесій клієнта
+   */
+  async findMySessions(userId: string) {
+    return this.findAll(userId);
   }
 
   /**
@@ -430,6 +444,14 @@ export class SessionsService {
           },
           message: 'Бронювання підтверджено. Сесію запущено, місце переведено в статус «зайнято».',
         };
+      }).then(async (res) => {
+        if (res?.client?.id) {
+          await this.achievementsService?.evaluateSessionStartAchievement(
+            res.client.id,
+            res.startTime,
+          );
+        }
+        return res;
       });
     }
 
@@ -516,6 +538,13 @@ export class SessionsService {
       updatedAt: now,
     };
     this.memorySessions.set(sessionId, session);
+
+    if (booking.userId) {
+      await this.achievementsService?.evaluateSessionStartAchievement(
+        booking.userId,
+        now,
+      );
+    }
 
     return {
       success: true,
@@ -613,6 +642,14 @@ export class SessionsService {
           plannedEndTime: session.plannedEndTime,
           message: 'Сесію успішно розпочато. Місце зайнято.',
         };
+      }).then(async (res) => {
+        if (res?.userId) {
+          await this.achievementsService?.evaluateSessionStartAchievement(
+            res.userId,
+            res.startTime,
+          );
+        }
+        return res;
       });
     }
 
@@ -663,6 +700,13 @@ export class SessionsService {
       updatedAt: now,
     };
     this.memorySessions.set(sessionId, session);
+
+    if (session.userId) {
+      await this.achievementsService?.evaluateSessionStartAchievement(
+        session.userId,
+        now,
+      );
+    }
 
     return {
       sessionId: session.id,
@@ -1042,6 +1086,8 @@ export class SessionsService {
 
     if (this.prisma.isConnected) {
       let sessionUserIdForNotice: string | null = null;
+      let updatedPlayTimeMinutes = 0;
+      let sessionStartTimeForAchievement: Date | null = null;
       return this.prisma.$transaction(async (tx) => {
         const session = await tx.session.findUnique({
           where: { id: sessionId },
@@ -1055,6 +1101,7 @@ export class SessionsService {
           throw new NotFoundException(`Сесію ${sessionId} не знайдено`);
         }
         sessionUserIdForNotice = session.userId;
+        sessionStartTimeForAchievement = session.startTime;
         if (
           currentUser.role !== UserRole.ADMIN &&
           session.userId !== currentUser.id
@@ -1124,12 +1171,12 @@ export class SessionsService {
               balanceAfter = balanceBefore;
             }
 
+            updatedPlayTimeMinutes = u.total_play_time_minutes + activeMinutes;
             await tx.user.update({
               where: { id: session.userId },
               data: {
                 balance: balanceAfter,
-                totalPlayTimeMinutes:
-                  u.total_play_time_minutes + activeMinutes,
+                totalPlayTimeMinutes: updatedPlayTimeMinutes,
                 totalSpent: Number((Number(u.total_spent) + totalCost).toFixed(2)),
               },
             });
@@ -1199,6 +1246,16 @@ export class SessionsService {
             sessionUserIdForNotice,
             res.computerName,
           );
+          await this.achievementsService?.evaluatePlaytimeAchievements(
+            sessionUserIdForNotice,
+            updatedPlayTimeMinutes,
+          );
+          if (sessionStartTimeForAchievement) {
+            await this.achievementsService?.evaluateSessionStartAchievement(
+              sessionUserIdForNotice,
+              sessionStartTimeForAchievement,
+            );
+          }
         }
         return res;
       });
@@ -1311,6 +1368,17 @@ export class SessionsService {
       await this.notificationsService?.notifyNextVisit(
         session.userId,
         place?.name || session.placeId,
+      );
+      const user = await this.usersService.findById(session.userId);
+      if (user) {
+        await this.achievementsService?.evaluatePlaytimeAchievements(
+          session.userId,
+          user.totalPlayTimeMinutes || 0,
+        );
+      }
+      await this.achievementsService?.evaluateSessionStartAchievement(
+        session.userId,
+        session.startTime,
       );
     }
 

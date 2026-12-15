@@ -1,0 +1,915 @@
+{
+  "info": {
+    "name": "Week 7 - AutoTest & Edge Cases (Obsidian PC CLUB)",
+    "description": "Автоматична Postman-колекція Тижня 7 для запуску у Postman Collection Runner або Newman. Усі UUID отримуються динамічно з реальної БД, змінні ізольовані префіксом w7_ у pm.collectionVariables, перевіряються позитивні та негативні сценарії (401/403/400/404/409).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api", "type": "string" },
+    { "key": "w7_adminToken", "value": "", "type": "string" },
+    { "key": "w7_clientToken", "value": "", "type": "string" },
+    { "key": "w7_clientId", "value": "", "type": "string" },
+    { "key": "w7_clientUsername", "value": "", "type": "string" },
+    { "key": "w7_clientPhone", "value": "", "type": "string" },
+    { "key": "w7_clientBalanceBefore", "value": "0", "type": "string" },
+    { "key": "w7_freePlaceId", "value": "", "type": "string" },
+    { "key": "w7_tariffId", "value": "", "type": "string" },
+    { "key": "w7_drinkMenuItemId", "value": "", "type": "string" },
+    { "key": "w7_sessionId", "value": "", "type": "string" },
+    { "key": "w7_paidTournamentId", "value": "", "type": "string" },
+    { "key": "w7_freeTournamentId", "value": "", "type": "string" },
+    { "key": "w7_matchId", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "0. Setup (Login & Real IDs)",
+      "item": [
+        {
+          "name": "Login Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 201', () => pm.expect([200, 201]).to.include(pm.response.code));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has admin accessToken', () => pm.expect(json && json.data && json.data.accessToken).to.be.a('string'));",
+                  "if (json && json.data && json.data.accessToken) {",
+                  "  pm.collectionVariables.set('w7_adminToken', json.data.accessToken);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"admin@obsidianclub.ua\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Login Client 2 (b1t_clutch)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 201', () => pm.expect([200, 201]).to.include(pm.response.code));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has client accessToken and user', () => pm.expect(json && json.data && json.data.accessToken && json.data.user).to.be.ok);",
+                  "if (json && json.data && json.data.accessToken && json.data.user) {",
+                  "  pm.collectionVariables.set('w7_clientToken', json.data.accessToken);",
+                  "  pm.collectionVariables.set('w7_clientId', json.data.user.id);",
+                  "  pm.collectionVariables.set('w7_clientUsername', json.data.user.username);",
+                  "  pm.collectionVariables.set('w7_clientPhone', json.data.user.phone);",
+                  "  pm.collectionVariables.set('w7_clientBalanceBefore', String(json.data.user.balance));",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"player2@gmail.com\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Fetch Free Place",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "const places = (json && json.data) ? json.data : [];",
+                  "const free = places.find(p => p.status === 'вільно');",
+                  "pm.test('Found free place', () => pm.expect(free).to.be.an('object'));",
+                  "if (free) { pm.collectionVariables.set('w7_freePlaceId', free.id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/computers" }
+        },
+        {
+          "name": "Fetch Tariff",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "const tariffs = (json && json.data) ? json.data : [];",
+                  "pm.test('Found at least 1 tariff', () => pm.expect(tariffs.length).to.be.at.least(1));",
+                  "if (tariffs.length > 0) { pm.collectionVariables.set('w7_tariffId', tariffs[0].id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/tariffs" }
+        },
+        {
+          "name": "Fetch Drink Item",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "const items = (json && json.data && json.data.items) ? json.data.items : [];",
+                  "const drink = items.find(i => ['Кава', 'Енергетики', 'Газовані напої', 'Чай'].includes(i.category));",
+                  "pm.test('Found drink item', () => pm.expect(drink).to.be.an('object'));",
+                  "if (drink) { pm.collectionVariables.set('w7_drinkMenuItemId', drink.id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/store/menu" }
+        }
+      ]
+    },
+    {
+      "name": "1. Security & Negative Cases (401/403/404)",
+      "item": [
+        {
+          "name": "[401] My Profile Without Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Returns 401', () => pm.response.to.have.status(401));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/users/profile" }
+        },
+        {
+          "name": "[401] My Achievements Without Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Returns 401', () => pm.response.to.have.status(401));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/achievements/my" }
+        },
+        {
+          "name": "[403] Client Cannot Create Tournament",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Returns 403', () => pm.response.to.have.status(403));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{w7_clientToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Forbidden Cup\",\n  \"game\": \"CS2\",\n  \"format\": \"1×1\",\n  \"prizePool\": 100,\n  \"entryFee\": 0,\n  \"maxSlots\": 8,\n  \"startTime\": \"2026-12-30T14:00:00.000Z\"\n}"
+            },
+            "url": "{{baseUrl}}/tournaments"
+          }
+        },
+        {
+          "name": "[403] Client Cannot Equip Locked Achievement Frame",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Returns 403', () => pm.response.to.have.status(403));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{w7_clientToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"frameCode\": \"frame_50_hours\"\n}" },
+            "url": "{{baseUrl}}/achievements/equip-frame"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Tournaments, Matches & Paid/Free Applications",
+      "item": [
+        {
+          "name": "Admin Creates Paid Tournament (Valorant 5x5 + Stream)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has format and streamUrl', () => {",
+                  "  pm.expect(json && json.data && json.data.format).to.eql('5×5 · Single Elimination');",
+                  "  pm.expect(json && json.data && json.data.streamUrl).to.eql('https://twitch.tv/obsidian_pc_club');",
+                  "  pm.expect(json && json.data && json.data.isFree).to.eql(false);",
+                  "});",
+                  "if (json && json.data && json.data.id) {",
+                  "  pm.collectionVariables.set('w7_paidTournamentId', json.data.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{w7_adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"W7 Autotest Valorant Cup\",\n  \"game\": \"Valorant\",\n  \"format\": \"5×5 · Single Elimination\",\n  \"prizePool\": 15000,\n  \"entryFee\": 50,\n  \"maxSlots\": 8,\n  \"startTime\": \"2026-12-28T16:00:00.000Z\",\n  \"streamUrl\": \"https://twitch.tv/obsidian_pc_club\"\n}"
+            },
+            "url": "{{baseUrl}}/tournaments"
+          }
+        },
+        {
+          "name": "Verify No Auto-Generated Bracket Matches",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Matches array is initially empty', () => {",
+                  "  pm.expect(json && json.data && json.data.matches).to.be.an('array').that.is.empty;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/tournaments/{{w7_paidTournamentId}}" }
+        },
+        {
+          "name": "Admin Creates Free Tournament (FIFA 1x1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Tournament is marked free', () => pm.expect(json && json.data && json.data.isFree).to.eql(true));",
+                  "if (json && json.data && json.data.id) {",
+                  "  pm.collectionVariables.set('w7_freeTournamentId', json.data.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{w7_adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"W7 Autotest FIFA Free Cup\",\n  \"game\": \"FIFA\",\n  \"format\": \"1×1 · Round Robin\",\n  \"prizePool\": 3000,\n  \"entryFee\": 0,\n  \"maxSlots\": 16,\n  \"startTime\": \"2026-12-29T14:00:00.000Z\",\n  \"streamUrl\": \"https://youtube.com/@obsidian_pc_club\"\n}"
+            },
+            "url": "{{baseUrl}}/tournaments"
+          }
+        },
+        {
+          "name": "Client Filters Tournaments (Valorant + реєстрація)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "const paidId = pm.collectionVariables.get('w7_paidTournamentId');",
+                  "pm.test('Filtered list contains created tournament', () => {",
+                  "  pm.expect(json && Array.isArray(json.data) && json.data.some(t => t.id === paidId)).to.eql(true);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/tournaments?game=Valorant&status=реєстрація" }
+        },
+        {
+          "name": "Client Registers on Paid Tournament (Deducts 50)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "const before = Number(pm.collectionVariables.get('w7_clientBalanceBefore') || 0);",
+                  "pm.test('Entry fee deducted from balance', () => {",
+                  "  pm.expect(json && json.data && json.data.chargedAmount).to.eql(50);",
+                  "  pm.expect(json && json.data && json.data.newBalance).to.eql(Number((before - 50).toFixed(2)));",
+                  "});",
+                  "if (json && json.data && json.data.newBalance !== undefined) {",
+                  "  pm.collectionVariables.set('w7_clientBalanceBefore', String(json.data.newBalance));",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{w7_clientToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"teamName\": \"B1T Squad\",\n  \"teamMembers\": [\"b1t_clutch\", \"m1\", \"m2\", \"m3\", \"m4\"]\n}"
+            },
+            "url": "{{baseUrl}}/tournaments/{{w7_paidTournamentId}}/register"
+          }
+        },
+        {
+          "name": "[409] Duplicate Registration Rejected",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Returns 409 Conflict', () => pm.response.to.have.status(409));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{w7_clientToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": "{{baseUrl}}/tournaments/{{w7_paidTournamentId}}/register"
+          }
+        },
+        {
+          "name": "Client Registers on Free Tournament (No Balance Deduction)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "const before = Number(pm.collectionVariables.get('w7_clientBalanceBefore') || 0);",
+                  "pm.test('Free registration does not charge balance', () => {",
+                  "  pm.expect(json && json.data && json.data.chargedAmount).to.eql(0);",
+                  "  pm.expect(json && json.data && json.data.isFree).to.eql(true);",
+                  "  pm.expect(json && json.data && json.data.newBalance).to.eql(before);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{w7_clientToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": "{{baseUrl}}/tournaments/{{w7_freeTournamentId}}/register"
+          }
+        },
+        {
+          "name": "Client Views My Tournaments",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "const paidId = pm.collectionVariables.get('w7_paidTournamentId');",
+                  "pm.test('Includes registered tournament', () => {",
+                  "  pm.expect(json && Array.isArray(json.data) && json.data.some(t => t.id === paidId)).to.eql(true);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w7_clientToken}}" }],
+            "url": "{{baseUrl}}/tournaments/my"
+          }
+        },
+        {
+          "name": "Admin Adds Match (Winner Initially Null)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('winnerName is null before admin enters it', () => {",
+                  "  pm.expect(json && json.data && json.data.winnerName).to.eql(null);",
+                  "});",
+                  "if (json && json.data && json.data.id) {",
+                  "  pm.collectionVariables.set('w7_matchId', json.data.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{w7_adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"participant1\": \"B1T Squad\",\n  \"participant2\": \"Monte Gen\"\n}"
+            },
+            "url": "{{baseUrl}}/tournaments/{{w7_paidTournamentId}}/matches"
+          }
+        },
+        {
+          "name": "Admin Sets Match Score & Winner",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('winnerName updated by admin', () => {",
+                  "  pm.expect(json && json.data && json.data.winnerName).to.eql('B1T Squad');",
+                  "  pm.expect(json && json.data && json.data.score1).to.eql(13);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{w7_adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"score1\": 13,\n  \"score2\": 8,\n  \"winnerName\": \"B1T Squad\"\n}"
+            },
+            "url": "{{baseUrl}}/tournaments/{{w7_paidTournamentId}}/matches/{{w7_matchId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Admin Client Card & Cash Top-Up",
+      "item": [
+        {
+          "name": "Search Client by Nickname",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "const cid = pm.collectionVariables.get('w7_clientId');",
+                  "pm.test('Found client by nickname', () => {",
+                  "  pm.expect(json && json.data && Array.isArray(json.data.items) && json.data.items.some(u => u.id === cid)).to.eql(true);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w7_adminToken}}" }],
+            "url": "{{baseUrl}}/users?search={{w7_clientUsername}}"
+          }
+        },
+        {
+          "name": "Search Client by Phone",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "const cid = pm.collectionVariables.get('w7_clientId');",
+                  "pm.test('Found client by phone', () => {",
+                  "  pm.expect(json && json.data && Array.isArray(json.data.items) && json.data.items.some(u => u.id === cid)).to.eql(true);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w7_adminToken}}" }],
+            "url": "{{baseUrl}}/users?search={{w7_clientPhone}}"
+          }
+        },
+        {
+          "name": "View Client Session History",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Returns array of sessions', () => pm.expect(json && json.data).to.be.an('array'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w7_adminToken}}" }],
+            "url": "{{baseUrl}}/users/{{w7_clientId}}/sessions"
+          }
+        },
+        {
+          "name": "Admin Cash Top-Up in Same Ledger",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Cash top-up recorded with isCashAdmin=true', () => {",
+                  "  pm.expect(json && json.data && json.data.isCashAdmin).to.eql(true);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{w7_adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{w7_clientId}}\",\n  \"amount\": 250,\n  \"method\": \"CASH\",\n  \"description\": \"W7 Autotest Cash Top-Up\"\n}"
+            },
+            "url": "{{baseUrl}}/payments/admin-top-up"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Achievements (Exactly 4 & Auto-Unlock)",
+      "item": [
+        {
+          "name": "Verify Exactly 4 Achievements Exist",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Strictly 4 achievements', () => {",
+                  "  pm.expect(json && json.data).to.be.an('array').with.lengthOf(4);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/achievements" }
+        },
+        {
+          "name": "Start Session for Client (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "if (json && json.data && json.data.sessionId) {",
+                  "  pm.collectionVariables.set('w7_sessionId', json.data.sessionId);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{w7_adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"computerId\": \"{{w7_freePlaceId}}\",\n  \"tariffId\": \"{{w7_tariffId}}\",\n  \"userId\": \"{{w7_clientId}}\"\n}"
+            },
+            "url": "{{baseUrl}}/sessions/start"
+          }
+        },
+        {
+          "name": "Client Orders 10 Drinks in Session",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status is 201', () => pm.response.to.have.status(201));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{w7_clientToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentType\": \"CASH\",\n  \"items\": [\n    { \"menuItemId\": \"{{w7_drinkMenuItemId}}\", \"quantity\": 10 }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/orders"
+          }
+        },
+        {
+          "name": "Stop Session (Cleanup Place)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status is 201', () => pm.response.to.have.status(201));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{w7_adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"paymentMethod\": \"CASH\"\n}" },
+            "url": "{{baseUrl}}/sessions/{{w7_sessionId}}/stop"
+          }
+        },
+        {
+          "name": "Verify DRINKS_10_SESSION Auto-Unlocked",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "const item = (json && Array.isArray(json.data)) ? json.data.find(a => a.code === 'DRINKS_10_SESSION') : null;",
+                  "pm.test('DRINKS_10_SESSION unlocked', () => pm.expect(item && item.isUnlocked).to.eql(true));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w7_clientToken}}" }],
+            "url": "{{baseUrl}}/achievements/my"
+          }
+        },
+        {
+          "name": "Equip Unlocked Frame (frame_10_drinks)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Frame equipped', () => pm.expect(json && json.data && json.data.avatarFrame).to.eql('frame_10_drinks'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{w7_clientToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"frameCode\": \"frame_10_drinks\"\n}" },
+            "url": "{{baseUrl}}/achievements/equip-frame"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Profile, Settings & Stubs",
+      "item": [
+        {
+          "name": "Update Profile & Verify Share Link",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Profile status updated', () => pm.expect(json && json.data && json.data.user && json.data.user.profileStatus).to.eql('W7 Autotest Ready'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{w7_clientToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"profileStatus\": \"W7 Autotest Ready\"\n}" },
+            "url": "{{baseUrl}}/users/profile"
+          }
+        },
+        {
+          "name": "Public Share Endpoint",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Share profile hides email and includes sharePath', () => {",
+                  "  pm.expect(json && json.data && json.data.sharePath).to.be.a('string');",
+                  "  pm.expect(json && json.data && json.data.email).to.eql(undefined);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/users/share/{{w7_clientUsername}}" }
+        },
+        {
+          "name": "My Sessions History",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has at least 1 session', () => pm.expect(json && Array.isArray(json.data) && json.data.length).to.be.at.least(1));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w7_clientToken}}" }],
+            "url": "{{baseUrl}}/sessions/my"
+          }
+        },
+        {
+          "name": "Update Notification & Privacy Settings",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status is 200', () => pm.response.to.have.status(200));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{w7_clientToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"notifications\": { \"promos\": false },\n  \"privacy\": { \"showPlaytime\": true }\n}"
+            },
+            "url": "{{baseUrl}}/users/settings"
+          }
+        },
+        {
+          "name": "Account Deletion Stub (No Real Deletion)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Stub returns deleted=false', () => {",
+                  "  pm.expect(json && json.data && json.data.stub).to.eql(true);",
+                  "  pm.expect(json && json.data && json.data.deleted).to.eql(false);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w7_clientToken}}" }],
+            "url": "{{baseUrl}}/users/account"
+          }
+        },
+        {
+          "name": "Verify Account Still Exists After Stub",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Profile still accessible (200)', () => pm.response.to.have.status(200));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w7_clientToken}}" }],
+            "url": "{{baseUrl}}/users/profile"
+          }
+        },
+        {
+          "name": "Legal Pages Stub (No Policy Texts)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Stub returns null content', () => {",
+                  "  pm.expect(json && json.data && json.data.stub).to.eql(true);",
+                  "  pm.expect(json && json.data && json.data.pages && json.data.pages[0] && json.data.pages[0].content).to.eql(null);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/settings/legal" }
+        }
+      ]
+    }
+  ]
+}

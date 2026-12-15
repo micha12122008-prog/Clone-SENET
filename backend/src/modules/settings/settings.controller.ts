@@ -1,5 +1,22 @@
-import { Body, Controller, Get, Patch } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Get, NotFoundException, Param, Patch } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
+
+const LEGAL_STUB_PAGES = [
+  {
+    slug: 'terms',
+    title: 'Умови використання',
+    stub: true,
+    content: null,
+    message: 'Юридична сторінка-заглушка (без тексту угоди)',
+  },
+  {
+    slug: 'privacy',
+    title: 'Політика конфіденційності',
+    stub: true,
+    content: null,
+    message: 'Юридична сторінка-заглушка (без тексту політики)',
+  },
+];
 
 @ApiTags('Settings')
 @Controller('settings')
@@ -16,6 +33,29 @@ export class SettingsController {
       currency: 'UAH',
       availablePcsCount: 10,
     };
+  }
+
+  @Get('legal')
+  @ApiOperation({
+    summary: 'Юридичні сторінки-заглушки (без текстів політики)',
+  })
+  @ApiResponse({ status: 200, description: 'Перелік юридичних сторінок-заглушок' })
+  getLegalStubs() {
+    return {
+      stub: true,
+      pages: LEGAL_STUB_PAGES,
+    };
+  }
+
+  @Get('legal/:slug')
+  @ApiOperation({ summary: 'Отримати одну юридичну сторінку-заглушку за slug' })
+  @ApiParam({ name: 'slug', enum: ['terms', 'privacy'] })
+  getLegalStubBySlug(@Param('slug') slug: string) {
+    const page = LEGAL_STUB_PAGES.find((p) => p.slug === slug);
+    if (!page) {
+      throw new NotFoundException(`Юридичну сторінку '${slug}' не знайдено`);
+    }
+    return page;
   }
 
   @Get()
