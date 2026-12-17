@@ -587,46 +587,46 @@ async function main() {
   });
   console.log('✅ Created Tournament, Application and Match');
 
-  // 13. Досягнення (4 базових відповідно до ТЗ)
-  const ach1 = await prisma.achievement.create({
+  // 13. Досягнення (рівно 4 відповідно до ТЗ Тижня 7)
+  const achHours10 = await prisma.achievement.create({
     data: {
-      code: 'FIRST_BLOOD',
-      title: 'Перша кров',
-      description: 'Зіграти першу сесію в клубі Obsidian',
-    },
-  });
-
-  const ach2 = await prisma.achievement.create({
-    data: {
-      code: 'NIGHT_OWL',
-      title: 'Нічний мисливець',
-      description: 'Відіграти повний нічний пакет (з 22:00 до 08:00)',
+      code: 'HOURS_10',
+      title: '10 годин у клубі',
+      description: 'Провести 10 годин в ігрових сесіях клубу',
     },
   });
 
   await prisma.achievement.create({
     data: {
-      code: 'TOURNAMENT_FIGHTER',
-      title: 'Гладіатор',
-      description: 'Взяти участь у кіберспортивному турнірі клубу',
+      code: 'HOURS_50',
+      title: '50 годин у клубі',
+      description: 'Провести 50 годин в ігрових сесіях клубу',
     },
   });
 
   await prisma.achievement.create({
     data: {
-      code: 'BAR_GOURMET',
-      title: 'Гурман клубу',
-      description: 'Зробити перше замовлення напоїв чи снеків у барі',
+      code: 'EARLY_SESSION',
+      title: 'Ранній старт (до 08:00)',
+      description: 'Сесія почалася до 08:00',
+    },
+  });
+
+  await prisma.achievement.create({
+    data: {
+      code: 'DRINKS_10_SESSION',
+      title: '10 напоїв за одну сесію',
+      description: 'Замовити 10 напоїв за одну сесію',
     },
   });
 
   await prisma.userAchievement.create({
     data: {
       userId: player1.id,
-      achievementId: ach1.id,
+      achievementId: achHours10.id,
     },
   });
-  console.log('✅ Created 4 Achievements & linked to player1');
+  console.log('✅ Created 4 Achievements & linked HOURS_10 to player1');
 
   // 14. Сповіщення
   await prisma.notification.create({

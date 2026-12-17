@@ -4,6 +4,7 @@ import {
   Get,
   Param,
   Post,
+  Query,
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
@@ -11,6 +12,7 @@ import {
   ApiBearerAuth,
   ApiOperation,
   ApiParam,
+  ApiQuery,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -39,9 +41,20 @@ export class SessionsController {
   @Get()
   @UseGuards(RolesGuard)
   @Roles(UserRole.ADMIN)
-  @ApiOperation({ summary: 'Журнал усіх сесій клубу (історія + поточні)' })
-  getSessions() {
-    return this.sessionsService.findAll();
+  @ApiOperation({ summary: 'Журнал усіх сесій клубу (з опціональним фільтром за userId)' })
+  @ApiQuery({ name: 'userId', required: false, description: 'Фільтр історії сесій конкретного клієнта' })
+  getSessions(@Query('userId') userId?: string) {
+    return this.sessionsService.findAll(userId);
+  }
+
+  @Get('my')
+  @ApiOperation({ summary: 'Історія власних ігрових сесій поточного клієнта' })
+  getMySessions(@CurrentUser() user?: any) {
+    const userId = user?.id || user?.userId;
+    if (!userId) {
+      throw new UnauthorizedException('Необхідна авторизація');
+    }
+    return this.sessionsService.findMySessions(userId);
   }
 
   @Get('active')

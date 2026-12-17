@@ -172,3 +172,15 @@ export class ResetPasswordDto {
   @MinLength(6, { message: 'Новий пароль повинен містити щонайменше 6 символів' })
   newPassword: string;
 }
+
+export class ChangePasswordDto {
+  @ApiProperty({ example: 'Password123!', description: 'Поточний пароль' })
+  @IsString()
+  @IsNotEmpty({ message: 'Вкажіть поточний пароль' })
+  currentPassword: string;
+
+  @ApiProperty({ example: 'NewSecretPass123!', description: 'Новий пароль (мін. 6 символів)', minLength: 6 })
+  @IsString()
+  @MinLength(6, { message: 'Новий пароль повинен містити щонайменше 6 символів' })
+  newPassword: string;
+}

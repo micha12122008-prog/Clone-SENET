@@ -1,6 +1,8 @@
 import { Module, forwardRef } from '@nestjs/common';
+import { AchievementsModule } from '../achievements/achievements.module';
 import { FeedbackController } from './feedback.controller';
 import { SessionsController } from './sessions.controller';
+import { UserSessionsController } from './user-sessions.controller';
 import { SessionsService } from './sessions.service';
 import { UsersModule } from '../users/users.module';
 import { ComputersModule } from '../computers/computers.module';
@@ -17,8 +19,9 @@ import { PaymentsModule } from '../payments/payments.module';
     ZonesModule,
     BookingsModule,
     forwardRef(() => PaymentsModule),
+    forwardRef(() => AchievementsModule),
   ],
-  controllers: [SessionsController, FeedbackController],
+  controllers: [SessionsController, FeedbackController, UserSessionsController],
   providers: [SessionsService],
   exports: [SessionsService],
 })

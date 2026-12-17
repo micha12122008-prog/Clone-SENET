@@ -17,7 +17,7 @@ export interface InternalLedgerEntry {
   id: string;
   userId: string;
   username?: string;
-  type: 'TOP_UP' | 'SESSION_CHARGE' | 'BOOKING_PREPAY' | 'STORE_PURCHASE';
+  type: 'TOP_UP' | 'SESSION_CHARGE' | 'BOOKING_PREPAY' | 'STORE_PURCHASE' | 'TOURNAMENT_FEE';
   method: PaymentMethod;
   amount: number;
   balanceBefore: number;
@@ -228,7 +228,9 @@ export class PaymentsService {
               : entry.description.toLowerCase().includes('бар') ||
                   entry.description.toLowerCase().includes('замовлен')
                 ? 'STORE_PURCHASE'
-                : 'SESSION_CHARGE',
+                : entry.description.toLowerCase().includes('турнір')
+                  ? 'TOURNAMENT_FEE'
+                  : 'SESSION_CHARGE',
           amount: Number(entry.amount),
           balanceBefore: Number(entry.balanceBefore),
           balanceAfter: Number(entry.balanceAfter),
@@ -280,7 +282,9 @@ export class PaymentsService {
             : entry.description.toLowerCase().includes('бар') ||
                 entry.description.toLowerCase().includes('замовлен')
               ? 'STORE_PURCHASE'
-              : 'SESSION_CHARGE',
+              : entry.description.toLowerCase().includes('турнір')
+                ? 'TOURNAMENT_FEE'
+                : 'SESSION_CHARGE',
         amount: Number(entry.amount),
         balanceBefore: Number(entry.balanceBefore),
         balanceAfter: Number(entry.balanceAfter),
@@ -387,6 +391,47 @@ export class PaymentsService {
         createdAt: now,
       });
     }
+  }
+
+  /**
+   * Запис списання вступного внеску за турнір у in-memory сховище (коли !prisma.isConnected)
+   */
+  recordInMemoryTournamentFee(params: {
+    userId: string;
+    username?: string;
+    amount: number;
+    balanceBefore: number;
+    balanceAfter: number;
+    description: string;
+  }) {
+    if (this.prisma.isConnected || params.amount <= 0) {
+      return;
+    }
+
+    const now = new Date();
+    const paymentId = `pay-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    this.memoryPayments.set(paymentId, {
+      id: paymentId,
+      userId: params.userId,
+      amount: params.amount,
+      method: PaymentMethod.BALANCE,
+      createdAt: now,
+    });
+
+    const ledgerId = `tx-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    this.memoryLedger.set(ledgerId, {
+      id: ledgerId,
+      userId: params.userId,
+      username: params.username,
+      type: 'TOURNAMENT_FEE',
+      method: PaymentMethod.BALANCE,
+      amount: -Math.abs(params.amount),
+      balanceBefore: params.balanceBefore,
+      balanceAfter: params.balanceAfter,
+      description: params.description,
+      isCashAdmin: false,
+      createdAt: now,
+    });
   }
 
   /**
