@@ -211,16 +211,19 @@ describe('Auth & Roles Integration E2E', () => {
         .expect(403);
     });
 
-    it('GET /api/analytics/dashboard-summary with ADMIN token should return 200 with zero/no-data widgets', async () => {
+    it('GET /api/analytics/dashboard-summary with ADMIN token should return 200 with live widget structure', async () => {
       const res = await request(app.getHttpServer())
         .get('/api/analytics/dashboard-summary')
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(200);
 
       expect(res.body.success).toBe(true);
-      expect(res.body.data.workload.text).toBe('немає даних');
-      expect(res.body.data.activeSessions.count).toBe(0);
-      expect(res.body.data.shiftRevenue.amount).toBe(0.0);
+      expect(res.body.data.shift).toBeDefined();
+      expect(res.body.data.shift.timezone).toBe('Europe/Kyiv');
+      expect(typeof res.body.data.workload.currentPercent).toBe('number');
+      expect(typeof res.body.data.activeSessions.count).toBe('number');
+      expect(typeof res.body.data.shiftRevenue.amount).toBe('number');
+      expect(typeof res.body.data.computers.total).toBe('number');
     });
   });
 
