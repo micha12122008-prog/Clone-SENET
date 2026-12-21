@@ -39,18 +39,14 @@ export function useFinishedSessions() {
     });
 }
 
-//Week 7: the session history of one client (the client card).
-//The backend GET /sessions has no `userId` filter yet (week 6), so the journal is filtered on the admin side by `userId`.
-//BLIND-W7: if the week 7 backend adds `GET /sessions?userId=`, pass it to the service instead of filtering here (the same query key is reused on purpose).
+//Week 7: the session history of one client (the client card). The week 7 backend filters it itself (GET /users/:id/sessions),
+//so the admin no longer downloads the whole journal and filters it here.
 export function useClientSessions(userId: string | null) {
     return useQuery({
-        queryKey: queryKeys.sessions.journal(),
-        queryFn: () => SessionsService.listJournal(),
+        queryKey: queryKeys.sessions.byUser(userId),
+        queryFn: () => SessionsService.listByUser(userId as string),
         enabled: userId !== null,
-        select: (items) =>
-            items
-                .filter((s) => s.userId === userId)
-                .sort((a, b) => b.startTime.localeCompare(a.startTime)),
+        select: (items) => [...items].sort((a, b) => b.startTime.localeCompare(a.startTime)),
     });
 }
 

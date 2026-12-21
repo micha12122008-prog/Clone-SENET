@@ -1,5 +1,6 @@
 import {
     activeSessionsUrl,
+    clientSessionsUrl,
     receiptUrl,
     sessionCheckInUrl,
     sessionExtendUrl,
@@ -29,6 +30,11 @@ export const SessionsService = {
     //Active and finished sessions together, without pagination
     async listJournal(): Promise<Session[]> {
         return unwrap(await http.get<Envelope<Session[]>>(sessionsUrl()));
+    },
+
+    //Week 7: the session history of one client for the client card (GET /users/:id/sessions, ADMIN)
+    async listByUser(userId: string): Promise<Session[]> {
+        return unwrap(await http.get<Envelope<Session[]>>(clientSessionsUrl(userId)));
     },
 
     async checkIn(input: CheckInSessionInput): Promise<void> {

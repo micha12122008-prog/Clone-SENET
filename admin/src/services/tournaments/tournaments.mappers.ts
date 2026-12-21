@@ -13,6 +13,17 @@ import type {
 
 const upper = (value: unknown): string => (typeof value === "string" ? value.trim().toUpperCase() : "");
 
+//The week 7 backend returns the game as «CS2» / «Dota 2» / «Valorant» / «FIFA» (it normalizes every accepted spelling),
+//while the admin works with the codes of TOURNAMENT_GAMES, so the filter and the labels keep matching.
+function normalizeGame(value: unknown): string {
+    const key = upper(value).replace(/\s+/g, "");
+    if (key === "CS2") return "CS2";
+    if (key === "DOTA2") return "DOTA2";
+    if (key === "VALORANT") return "VALORANT";
+    if (key === "FIFA") return "FIFA";
+    return str(value) ?? "—";//a game outside the four is shown as is
+}
+
 export function normalizeStatus(value: unknown): TournamentStatus {
     const key = upper(value);
     if (key === "LIVE") return "LIVE";
@@ -20,8 +31,11 @@ export function normalizeStatus(value: unknown): TournamentStatus {
     return "REGISTRATION";//REGISTRATION, the Swagger value REGISTRATION_OPEN and the unknown ones
 }
 
+//`format` is one text of the backend: «5×5 · Single Elimination». The sign × is the multiplication sign, not the letter x.
+const formatKey = (value: unknown): string => upper(value).replace(/×/g, "X");
+
 function normalizeFormat(value: unknown): TournamentFormat | null {
-    const key = upper(value);
+    const key = formatKey(value);
     if (key.includes("1X1") || key.includes("SOLO")) return "SOLO_1X1";
     if (key.includes("5X5") || key.includes("TEAM")) return "TEAM_5X5";
     return null;
@@ -41,14 +55,14 @@ export function mapTournament(raw: Raw): Tournament {
     return {
         id: str(raw.id) ?? "",
         title: str(raw.title) ?? "—",
-        game: str(raw.game) ?? "—",
+        game: normalizeGame(raw.game),
         format: normalizeFormat(raw.format),
-        //BLIND-W7: the week-1 service drops `bracketType` on create; week 7 may store it as `bracketType` or inside `format`
-        bracketType: normalizeBracket(raw.bracketType ?? raw.bracket ?? raw.format),
+        //the week 7 service joins the bracket type into the text `format` («5×5 · Single Elimination»), so it is parsed from there
+        bracketType: normalizeBracket(raw.format),
         status: normalizeStatus(raw.status),
         prizePool: num(raw.prizePool),
         entryFee: num(raw.entryFee),
-        maxSlots: num(raw.maxSlots ?? raw.maxParticipants),
+        maxSlots: num(raw.maxSlots),
         startTime: str(raw.startTime) ?? "",
         streamUrl: str(raw.streamUrl),
         applicationsCount: raw._count !== undefined ? num(counts.applications) : asList(raw.applications).length,
@@ -64,8 +78,7 @@ export function mapMatch(raw: Raw, index: number): TournamentMatch {
         participant2: str(raw.participant2) ?? "—",
         score1: num(raw.score1),
         score2: num(raw.score2),
-        //BLIND-W7: the winner is `winnerName` in the week-1 schema; week 7 may rename it (winner / winnerId)
-        winnerName: str(raw.winnerName) ?? str(raw.winner),
+        winnerName: str(raw.winnerName),
     };
 }
 

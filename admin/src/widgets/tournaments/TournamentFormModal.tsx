@@ -24,7 +24,7 @@ interface TournamentFormValues {
     startTime: string;
     prizePool: number;
     entryFee: number;
-    maxParticipants: number;
+    maxSlots: number;
     streamUrl: string;
 }
 
@@ -32,7 +32,7 @@ const FORM_ID = "tournament-form";
 
 //Create a tournament (POST /tournaments): game, format (1×1 / 5×5), bracket type, date, prize pool, slots, entry fee, stream URL.
 //The format and the bracket type are only fields: nothing is generated from them (ТЗ: there is no bracket generator).
-//BLIND-W7: the week 6 backend (week-1 skeleton) accepts `bracketType` but does not save it, so the list may show only the format until week 7.
+//The week 7 backend stores both in one text («5×5 · Single Elimination»), so the list shows the format and the bracket type together.
 export function TournamentFormModal({ onClose }: { onClose: () => void }) {
     const create = useCreateTournament();
 
@@ -49,7 +49,7 @@ export function TournamentFormModal({ onClose }: { onClose: () => void }) {
             startTime: nextHourLocalInput(),
             prizePool: 0,
             entryFee: 0,
-            maxParticipants: 16,
+            maxSlots: 16,
             streamUrl: "",
         },
     });
@@ -64,7 +64,7 @@ export function TournamentFormModal({ onClose }: { onClose: () => void }) {
                 bracketType: values.bracketType,
                 prizePool: values.prizePool,
                 entryFee: values.entryFee,
-                maxParticipants: values.maxParticipants,
+                maxSlots: values.maxSlots,
                 startTime: localInputToIso(values.startTime),
                 streamUrl: streamUrl || undefined,
             });
@@ -167,8 +167,8 @@ export function TournamentFormModal({ onClose }: { onClose: () => void }) {
                         label="Слоти"
                         type="number"
                         step="1"
-                        error={errors.maxParticipants?.message}
-                        {...register("maxParticipants", {
+                        error={errors.maxSlots?.message}
+                        {...register("maxSlots", {
                             valueAsNumber: true,
                             required: "Вкажіть кількість",
                             min: { value: 2, message: "Мінімум 2 слоти" },

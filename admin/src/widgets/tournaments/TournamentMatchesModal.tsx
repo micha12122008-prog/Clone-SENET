@@ -137,8 +137,7 @@ function Info({ label, children }: { label: string; children: ReactNode }) {
     );
 }
 
-//Add a row to the ordered match list. The names can be typed freely or picked from the applications (datalist).
-//BLIND-W7: POST /tournaments/:id/matches is not in the week 6 backend — this form will fail with 404 until week 7.
+//Add a row to the ordered match list (POST /tournaments/:id/matches). The names can be typed freely or picked from the applications (datalist).
 function MatchForm({ tournament, nextOrderIndex }: { tournament: TournamentDetails; nextOrderIndex: number }) {
     const [participant1, setParticipant1] = useState("");
     const [participant2, setParticipant2] = useState("");
@@ -213,9 +212,8 @@ function MatchForm({ tournament, nextOrderIndex }: { tournament: TournamentDetai
     );
 }
 
-//The admin writes the winner of a match by hand: one of the two participants and the final score.
-//BLIND-W7: PATCH .../matches/:matchId exists in the week-1 skeleton (winner is sent as `winnerId`, stored as `winnerName`);
-//the field name and whether it expects a name or an id may change in week 7.
+//The admin writes the winner of a match by hand: one of the two participants and the final score
+//(PATCH .../matches/:matchId, the winner is sent as `winnerName`).
 function WinnerForm({
     tournamentId,
     match,
