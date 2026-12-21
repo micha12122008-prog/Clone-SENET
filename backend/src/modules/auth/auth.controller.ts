@@ -16,7 +16,6 @@ import {
 import { AuthService } from './auth.service';
 import {
   ChangeOtpTargetDto,
-  ChangePasswordDto,
   ForgotPasswordDto,
   LoginDto,
   RefreshTokenDto,
@@ -137,20 +136,6 @@ export class AuthController {
   @ApiResponse({ status: 401, description: 'Недійсний refresh token' })
   async refresh(@Body() dto: RefreshTokenDto) {
     return this.authService.refreshToken(dto);
-  }
-
-  @Post('change-password')
-  @HttpCode(HttpStatus.OK)
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth('JWT-auth')
-  @ApiOperation({ summary: 'Зміна пароля авторизованим користувачем' })
-  @ApiResponse({ status: 200, description: 'Пароль успішно змінено' })
-  @ApiResponse({ status: 401, description: 'Невірний поточний пароль або відсутній токен' })
-  async changePassword(
-    @CurrentUser('id') userId: string,
-    @Body() dto: ChangePasswordDto,
-  ) {
-    return this.authService.changePassword(userId, dto);
   }
 
   @Post('logout')

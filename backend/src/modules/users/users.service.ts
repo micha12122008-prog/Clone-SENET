@@ -8,7 +8,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { UserRole } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { RegisterDto } from '../auth/dto/auth.dto';
-import { UpdateProfileDto, UpdateUserSettingsDto } from './dto/users.dto';
+import { UpdateProfileDto, UpdateUserStatusDto } from './dto/users.dto';
 
 export interface InternalUser {
   id: string;
@@ -31,70 +31,12 @@ export interface InternalUser {
   updatedAt: Date;
 }
 
-export interface UserSettingsState {
-  notifications: {
-    email: boolean;
-    push: boolean;
-    tournaments: boolean;
-    promos: boolean;
-  };
-  privacy: {
-    showProfilePublicly: boolean;
-    showPlaytime: boolean;
-    showAchievements: boolean;
-  };
-}
-
-export const PROFILE_AVATAR_LIBRARY = [
-  {
-    id: 'avatar-cyber-1',
-    label: 'Cyber Striker',
-    url: 'https://api.dicebear.com/9.x/avataaars/svg?seed=CyberStriker',
-  },
-  {
-    id: 'avatar-neon-2',
-    label: 'Neon Sniper',
-    url: 'https://api.dicebear.com/9.x/avataaars/svg?seed=NeonSniper',
-  },
-  {
-    id: 'avatar-obsidian-3',
-    label: 'Obsidian Tactician',
-    url: 'https://api.dicebear.com/9.x/avataaars/svg?seed=ObsidianTactician',
-  },
-  {
-    id: 'avatar-phantom-4',
-    label: 'Phantom Carry',
-    url: 'https://api.dicebear.com/9.x/avataaars/svg?seed=PhantomCarry',
-  },
-];
-
-export const PROFILE_BANNER_LIBRARY = [
-  {
-    id: 'banner-arena-1',
-    label: 'Obsidian Arena Neon',
-    url: 'https://images.unsplash.com/photo-1542751371-adc38448a05e',
-  },
-  {
-    id: 'banner-cyber-2',
-    label: 'Cyberpunk Setup',
-    url: 'https://images.unsplash.com/photo-1511512578047-dfb367046420',
-  },
-  {
-    id: 'banner-esports-3',
-    label: 'Esports Stage',
-    url: 'https://images.unsplash.com/photo-1538481199705-c710c4e965fc',
-  },
-];
-
 @Injectable()
 export class UsersService {
   private readonly logger = new Logger(UsersService.name);
 
   // In-memory резервне сховище на випадок відсутності підключення до PostgreSQL
   private readonly memoryUsers = new Map<string, InternalUser>();
-  // Додаткові метадані профілю/налаштувань (без змін prisma/schema.prisma)
-  private readonly profileStatusMap = new Map<string, string | null>();
-  private readonly userSettingsMap = new Map<string, UserSettingsState>();
 
   constructor(private readonly prisma: PrismaService) {
     this.initDefaultUsers();
@@ -133,7 +75,7 @@ export class UsersService {
         role: UserRole.CLIENT,
         balance: 450.0,
         bonusBalance: 80.0,
-        avatarFrame: 'frame_10_hours',
+        avatarFrame: 'frame_pro_sniper',
         bannerUrl: 'https://images.unsplash.com/photo-1542751371-adc38448a05e',
         totalPlayTimeMinutes: 1240,
         totalSpent: 1650.0,
@@ -163,23 +105,6 @@ export class UsersService {
     for (const u of defaultUsers) {
       this.memoryUsers.set(u.id, u);
     }
-    this.profileStatusMap.set('player-uuid-1a2b-3c4d-5e6f-7a8b9c0d1e2f', 'Готовий до катки в CS2');
-  }
-
-  private getDefaultSettings(): UserSettingsState {
-    return {
-      notifications: {
-        email: true,
-        push: true,
-        tournaments: true,
-        promos: true,
-      },
-      privacy: {
-        showProfilePublicly: true,
-        showPlaytime: true,
-        showAchievements: true,
-      },
-    };
   }
 
   /**
@@ -243,43 +168,6 @@ export class UsersService {
   }
 
   /**
-   * Пошук за ID або username (для публічного шерингу профілю)
-   */
-  async findByIdOrUsername(usernameOrId: string): Promise<InternalUser | null> {
-    const clean = usernameOrId.trim();
-    const lower = clean.toLowerCase();
-
-    if (this.prisma.isConnected) {
-      try {
-        const user = await this.prisma.user.findFirst({
-          where: {
-            OR: [
-              { id: clean },
-              { username: { equals: lower, mode: 'insensitive' } },
-            ],
-          },
-        });
-        if (user) {
-          return user as unknown as InternalUser;
-        }
-      } catch {
-        // Fallback
-      }
-    }
-
-    const byId = this.memoryUsers.get(clean);
-    if (byId) return byId;
-
-    for (const u of this.memoryUsers.values()) {
-      if (u.username && u.username.toLowerCase() === lower) {
-        return u;
-      }
-    }
-
-    return null;
-  }
-
-  /**
    * Пошук за Email або Телефоном
    */
   async findByIdentifier(identifier: string): Promise<InternalUser | null> {
@@ -294,6 +182,7 @@ export class UsersService {
     const trimmedPhone = dto.phone.trim();
     const trimmedUsername = dto.username.trim();
 
+    // Перевірка на унікальність
     const existing = await this.findConflict(trimmedEmail, trimmedPhone, trimmedUsername);
     if (existing) {
       if (existing.email.toLowerCase() === trimmedEmail) {
@@ -337,7 +226,7 @@ export class UsersService {
         const internalUser = createdPrismaUser as unknown as InternalUser;
         this.memoryUsers.set(internalUser.id, internalUser);
         return internalUser;
-      } catch (err: any) {
+      } catch (err) {
         this.logger.warn(`Prisma create fallback to memory store: ${err.message}`);
       }
     }
@@ -352,29 +241,20 @@ export class UsersService {
     return fallbackUser;
   }
 
-  private async findConflict(
-    email: string,
-    phone: string,
-    username: string,
-    excludeUserId?: string,
-  ): Promise<InternalUser | null> {
+  private async findConflict(email: string, phone: string, username: string): Promise<InternalUser | null> {
     if (this.prisma.isConnected) {
       try {
-        const orConditions: any[] = [];
-        if (email) orConditions.push({ email: { equals: email, mode: 'insensitive' } });
-        if (phone) orConditions.push({ phone });
-        if (username) orConditions.push({ username: { equals: username, mode: 'insensitive' } });
-
-        if (orConditions.length > 0) {
-          const conflict = await this.prisma.user.findFirst({
-            where: {
-              OR: orConditions,
-              ...(excludeUserId ? { id: { not: excludeUserId } } : {}),
-            },
-          });
-          if (conflict) {
-            return conflict as unknown as InternalUser;
-          }
+        const conflict = await this.prisma.user.findFirst({
+          where: {
+            OR: [
+              { email: { equals: email, mode: 'insensitive' } },
+              { phone },
+              { username: { equals: username, mode: 'insensitive' } },
+            ],
+          },
+        });
+        if (conflict) {
+          return conflict as unknown as InternalUser;
         }
       } catch {
         // Fallback
@@ -382,11 +262,10 @@ export class UsersService {
     }
 
     for (const u of this.memoryUsers.values()) {
-      if (excludeUserId && u.id === excludeUserId) continue;
       if (
-        (email && u.email && u.email.toLowerCase() === email.toLowerCase()) ||
-        (phone && u.phone === phone) ||
-        (username && u.username && u.username.toLowerCase() === username.toLowerCase())
+        (u.email && u.email.toLowerCase() === email.toLowerCase()) ||
+        u.phone === phone ||
+        (u.username && u.username.toLowerCase() === username.toLowerCase())
       ) {
         return u;
       }
@@ -396,7 +275,7 @@ export class UsersService {
   }
 
   /**
-   * Оновлення пароля
+   * Оновлення пароля (після підтвердження OTP)
    */
   async updatePassword(userId: string, newPasswordHash: string): Promise<InternalUser> {
     if (this.prisma.isConnected) {
@@ -462,196 +341,93 @@ export class UsersService {
   }
 
   /**
-   * Оновлення профілю (особисті дані, нік, фото/бібліотека, банер, рамка, статус)
+   * Оновлення профілю
    */
   async updateProfile(userId: string, dto: UpdateProfileDto): Promise<InternalUser> {
-    const current = await this.findById(userId);
-    if (!current) {
-      throw new NotFoundException('Користувача не знайдено');
-    }
-
-    const nextUsername = dto.username?.trim();
-    const nextPhone = dto.phone?.trim();
-
-    if (nextUsername && nextUsername.toLowerCase() !== current.username.toLowerCase()) {
-      const conflict = await this.findConflict('', '', nextUsername, userId);
-      if (conflict) {
-        throw new ConflictException('Цей нікнейм уже зайнятий');
-      }
-    }
-
-    if (nextPhone && nextPhone !== current.phone) {
-      const conflict = await this.findConflict('', nextPhone, '', userId);
-      if (conflict) {
-        throw new ConflictException('Користувач із таким номером телефону вже зареєстрований');
-      }
-    }
-
     const updateData: Record<string, any> = {};
-    if (dto.firstName !== undefined) updateData.firstName = dto.firstName?.trim() || null;
-    if (dto.lastName !== undefined) updateData.lastName = dto.lastName?.trim() || null;
-    if (nextPhone !== undefined) updateData.phone = nextPhone;
-    if (nextUsername !== undefined) updateData.username = nextUsername;
-    if (dto.birthDate !== undefined) {
-      updateData.birthDate = dto.birthDate ? new Date(dto.birthDate) : null;
-    }
-    if (dto.avatarUrl !== undefined) updateData.avatarUrl = dto.avatarUrl?.trim() || null;
-    if (dto.bannerUrl !== undefined) updateData.bannerUrl = dto.bannerUrl?.trim() || null;
-    if (dto.avatarFrame !== undefined) updateData.avatarFrame = dto.avatarFrame?.trim() || null;
+    if (dto.firstName !== undefined) updateData.firstName = dto.firstName;
+    if (dto.lastName !== undefined) updateData.lastName = dto.lastName;
+    if (dto.phone !== undefined) updateData.phone = dto.phone;
 
-    const incomingStatus =
-      dto.profileStatus !== undefined ? dto.profileStatus : dto.status;
-    if (incomingStatus !== undefined) {
-      this.profileStatusMap.set(userId, incomingStatus?.trim() || null);
-    }
-
-    if (this.prisma.isConnected && Object.keys(updateData).length > 0) {
-      const updated = await this.prisma.user.update({
-        where: { id: userId },
-        data: updateData,
-      });
-      const existing = this.memoryUsers.get(userId);
-      const internal = { ...existing, ...updated } as unknown as InternalUser;
-      this.memoryUsers.set(userId, internal);
-      return internal;
-    }
-
-    if (this.prisma.isConnected && Object.keys(updateData).length === 0) {
-      return current;
-    }
-
-    Object.assign(current, updateData);
-    current.updatedAt = new Date();
-    this.memoryUsers.set(userId, current);
-    return current;
-  }
-
-  /**
-   * Оновлення рамки аватара (викликається з AchievementsService)
-   */
-  async updateAvatarFrame(userId: string, avatarFrame: string | null): Promise<InternalUser> {
     if (this.prisma.isConnected) {
-      const updated = await this.prisma.user.update({
-        where: { id: userId },
-        data: { avatarFrame },
-      });
-      const existing = this.memoryUsers.get(userId);
-      const internal = { ...existing, ...updated } as unknown as InternalUser;
-      this.memoryUsers.set(userId, internal);
-      return internal;
+      try {
+        const updated = await this.prisma.user.update({
+          where: { id: userId },
+          data: updateData,
+        });
+        const existing = this.memoryUsers.get(userId);
+        const internal = { ...existing, ...updated } as unknown as InternalUser;
+        this.memoryUsers.set(userId, internal);
+        return internal;
+      } catch {
+        // Fallback
+      }
     }
 
     const user = this.memoryUsers.get(userId);
     if (!user) {
       throw new NotFoundException('Користувача не знайдено');
     }
-    user.avatarFrame = avatarFrame;
+    Object.assign(user, updateData);
     user.updatedAt = new Date();
     return user;
   }
 
-  getProfileAssets() {
-    return {
-      avatars: PROFILE_AVATAR_LIBRARY,
-      banners: PROFILE_BANNER_LIBRARY,
-    };
-  }
-
-  async getUserSettings(userId: string): Promise<UserSettingsState> {
-    const user = await this.findById(userId);
-    if (!user) {
-      throw new NotFoundException('Користувача не знайдено');
-    }
-    return this.userSettingsMap.get(userId) || this.getDefaultSettings();
-  }
-
-  async updateUserSettings(userId: string, dto: UpdateUserSettingsDto) {
-    const current = await this.getUserSettings(userId);
-    const updated: UserSettingsState = {
-      notifications: {
-        ...current.notifications,
-        ...(dto.notifications || {}),
-      },
-      privacy: {
-        ...current.privacy,
-        ...(dto.privacy || {}),
-      },
-    };
-    this.userSettingsMap.set(userId, updated);
-    return {
-      message: 'Налаштування успішно збережено',
-      settings: updated,
-    };
-  }
-
-  async requestAccountDeletionStub(userId: string) {
-    const user = await this.findById(userId);
-    if (!user) {
-      throw new NotFoundException('Користувача не знайдено');
-    }
-    return {
-      stub: true,
-      deleted: false,
-      userId: user.id,
-      username: user.username,
-      message: 'Запит на видалення акаунта зафіксовано (заглушка: акаунт не видалено).',
-    };
-  }
-
   /**
-   * Отримання списку користувачів для адміністратора (пошук за ніком, телефоном, email, ПІБ)
+   * Отримання списку користувачів для адміністратора
    */
   async findAll(query: { search?: string; role?: string; status?: string; page?: number; limit?: number }) {
-    const page = Math.max(1, Number(query.page) || 1);
-    const limit = Math.min(100, Math.max(1, Number(query.limit) || 20));
-    const search = query.search?.trim();
+    const page = Number(query.page) || 1;
+    const limit = Number(query.limit) || 20;
 
     if (this.prisma.isConnected) {
-      const where: any = {};
-      if (query.role) {
-        where.role = query.role.toUpperCase();
-      }
-      if (search) {
-        where.OR = [
-          { username: { contains: search, mode: 'insensitive' } },
-          { phone: { contains: search } },
-          { email: { contains: search, mode: 'insensitive' } },
-          { firstName: { contains: search, mode: 'insensitive' } },
-          { lastName: { contains: search, mode: 'insensitive' } },
-        ];
-      }
+      try {
+        const where: any = {};
+        if (query.role) {
+          where.role = query.role.toUpperCase();
+        }
+        if (query.search) {
+          where.OR = [
+            { email: { contains: query.search, mode: 'insensitive' } },
+            { phone: { contains: query.search } },
+            { username: { contains: query.search, mode: 'insensitive' } },
+          ];
+        }
 
-      const [items, total] = await Promise.all([
-        this.prisma.user.findMany({
-          where,
-          skip: (page - 1) * limit,
-          take: limit,
-          orderBy: { createdAt: 'desc' },
-        }),
-        this.prisma.user.count({ where }),
-      ]);
+        const [items, total] = await Promise.all([
+          this.prisma.user.findMany({
+            where,
+            skip: (page - 1) * limit,
+            take: limit,
+            orderBy: { createdAt: 'desc' },
+          }),
+          this.prisma.user.count({ where }),
+        ]);
 
-      return {
-        items: items.map((u) => this.sanitize(u as unknown as InternalUser)),
-        total,
-        page,
-        limit,
-      };
+        if (items.length > 0 || total > 0) {
+          return {
+            items: items.map((u) => this.sanitize(u as unknown as InternalUser)),
+            total,
+            page,
+            limit,
+          };
+        }
+      } catch {
+        // Fallback
+      }
     }
 
     let items = Array.from(this.memoryUsers.values());
     if (query.role) {
       items = items.filter((u) => u.role.toUpperCase() === query.role.toUpperCase());
     }
-    if (search) {
-      const s = search.toLowerCase();
+    if (query.search) {
+      const s = query.search.toLowerCase();
       items = items.filter(
         (u) =>
           u.username.toLowerCase().includes(s) ||
           u.email.toLowerCase().includes(s) ||
-          u.phone.includes(search) ||
-          (u.firstName && u.firstName.toLowerCase().includes(s)) ||
-          (u.lastName && u.lastName.toLowerCase().includes(s)),
+          u.phone.includes(s),
       );
     }
 
@@ -671,12 +447,6 @@ export class UsersService {
    */
   sanitize(user: InternalUser) {
     const { passwordHash, ...safeUser } = user;
-    return {
-      ...safeUser,
-      balance: safeUser.balance !== undefined ? Number(safeUser.balance) : 0,
-      bonusBalance: safeUser.bonusBalance !== undefined ? Number(safeUser.bonusBalance) : 0,
-      totalSpent: safeUser.totalSpent !== undefined ? Number(safeUser.totalSpent) : 0,
-      profileStatus: this.profileStatusMap.get(user.id) ?? null,
-    };
+    return safeUser;
   }
 }

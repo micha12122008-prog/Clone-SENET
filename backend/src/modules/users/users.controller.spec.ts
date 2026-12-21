@@ -18,32 +18,9 @@ describe('UsersController', () => {
       username: 'player1',
       role: 'CLIENT',
     }),
-    findByIdOrUsername: jest.fn().mockResolvedValue({
-      id: '1',
-      username: 'player1',
-      role: 'CLIENT',
-      totalPlayTimeMinutes: 120,
-    }),
     updateProfile: jest.fn().mockResolvedValue({
       id: '1',
       firstName: 'Олександр',
-    }),
-    getProfileAssets: jest.fn().mockReturnValue({
-      avatars: [{ id: 'a1', label: 'A1', url: 'https://example.com/a1.png' }],
-      banners: [{ id: 'b1', label: 'B1', url: 'https://example.com/b1.png' }],
-    }),
-    getUserSettings: jest.fn().mockResolvedValue({
-      notifications: { email: true, push: true, tournaments: true, promos: true },
-      privacy: { showProfilePublicly: true, showPlaytime: true, showAchievements: true },
-    }),
-    updateUserSettings: jest.fn().mockResolvedValue({
-      message: 'Налаштування успішно збережено',
-      settings: { notifications: { email: false } },
-    }),
-    requestAccountDeletionStub: jest.fn().mockResolvedValue({
-      stub: true,
-      deleted: false,
-      userId: '1',
     }),
     sanitize: jest.fn().mockImplementation((u) => u),
   };
@@ -88,20 +65,5 @@ describe('UsersController', () => {
   it('updateStatus() should update status', () => {
     const res = controller.updateStatus('1', { status: 'BLOCKED', reason: 'Toxicity' });
     expect(res.status).toBe('BLOCKED');
-  });
-
-  it('getProfileAssets() and deleteAccountStub() should work as expected', async () => {
-    const assets = controller.getProfileAssets();
-    expect(assets.avatars.length).toBe(1);
-
-    const stub = await controller.deleteAccountStub({ id: '1' });
-    expect(stub.stub).toBe(true);
-    expect(stub.deleted).toBe(false);
-  });
-
-  it('getPublicShareProfile() should return shareable public profile', async () => {
-    const shared = await controller.getPublicShareProfile('player1');
-    expect(shared.username).toBe('player1');
-    expect(shared.sharePath).toBe('/profile/player1');
   });
 });

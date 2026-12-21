@@ -1,5 +1,4 @@
-import { Module, forwardRef } from '@nestjs/common';
-import { AchievementsModule } from '../achievements/achievements.module';
+import { Module } from '@nestjs/common';
 import { ComputersModule } from '../computers/computers.module';
 import { PaymentsModule } from '../payments/payments.module';
 import { SessionsModule } from '../sessions/sessions.module';
@@ -16,7 +15,6 @@ import { StoreService } from './store.service';
     ComputersModule,
     ZonesModule,
     PaymentsModule,
-    forwardRef(() => AchievementsModule),
   ],
   controllers: [StoreController, OrdersController],
   providers: [StoreService],

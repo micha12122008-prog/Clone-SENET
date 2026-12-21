@@ -39,17 +39,6 @@ export function useFinishedSessions() {
     });
 }
 
-//Week 7: the session history of one client (the client card). The week 7 backend filters it itself (GET /users/:id/sessions),
-//so the admin no longer downloads the whole journal and filters it here.
-export function useClientSessions(userId: string | null) {
-    return useQuery({
-        queryKey: queryKeys.sessions.byUser(userId),
-        queryFn: () => SessionsService.listByUser(userId as string),
-        enabled: userId !== null,
-        select: (items) => [...items].sort((a, b) => b.startTime.localeCompare(a.startTime)),
-    });
-}
-
 //A session changes the place status (вільно/зайнято/бронь), the zone counters and the booking, so all of them become outdated
 function useInvalidateSessionDependants() {
     const queryClient = useQueryClient();

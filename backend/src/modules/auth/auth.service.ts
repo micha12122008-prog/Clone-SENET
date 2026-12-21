@@ -15,7 +15,6 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { OtpService } from './otp.service';
 import {
   ChangeOtpTargetDto,
-  ChangePasswordDto,
   ForgotPasswordDto,
   LoginDto,
   RefreshTokenDto,
@@ -259,29 +258,6 @@ export class AuthService {
       throw new NotFoundException('Користувача не знайдено');
     }
     return this.usersService.sanitize(user);
-  }
-
-  /**
-   * Зміна пароля авторизованим користувачем у налаштуваннях профілю
-   */
-  async changePassword(userId: string, dto: ChangePasswordDto) {
-    const user = await this.usersService.findById(userId);
-    if (!user) {
-      throw new NotFoundException('Користувача не знайдено');
-    }
-
-    const isMatch = await bcrypt.compare(dto.currentPassword, user.passwordHash);
-    if (!isMatch) {
-      throw new UnauthorizedException('Поточний пароль вказано невірно');
-    }
-
-    const newPasswordHash = await bcrypt.hash(dto.newPassword, 10);
-    await this.usersService.updatePassword(userId, newPasswordHash);
-
-    return {
-      success: true,
-      message: 'Пароль успішно змінено',
-    };
   }
 
   /**
