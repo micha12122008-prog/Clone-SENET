@@ -37,6 +37,7 @@ export interface AuthUserDto {
   email?: string
   phone?: string
   firstName?: string
+  lastName?: string
   birthDate?: string
   role: string
   level?: number

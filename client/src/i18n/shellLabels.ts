@@ -18,6 +18,8 @@ export interface ClientTranslations {
   navSession: string
   navMenu: string
   navNotifications: string
+  navTournaments: string
+  navSettings: string
   navSplash: string
   navOnboarding: string
   navLogin: string
@@ -213,6 +215,8 @@ export const SHELL_LABELS: Record<ShellLocale, ClientTranslations> = {
     navSession: 'Жива сесія',
     navMenu: 'Меню бару',
     navNotifications: 'Сповіщення',
+    navTournaments: 'Турніри',
+    navSettings: 'Налаштування',
     navSplash: 'Заставка',
     navOnboarding: 'Онбординг',
     navLogin: 'Вхід',
@@ -228,7 +232,7 @@ export const SHELL_LABELS: Record<ShellLocale, ClientTranslations> = {
     freePlacesLabel: 'Вільні ПК',
     refreshApiButton: 'Оновити API',
     footerShellNote: 'OBSIDIAN PC CLUB • Клієнтський веб-додаток',
-    weekBadge: 'Тиждень 6 • Бар і сповіщення',
+    weekBadge: 'Тиждень 7 • Турніри, профіль і налаштування',
     logoutNotice: 'Ви успішно вийшли з облікового запису.',
 
     splashAria: 'Заставка OBSIDIAN PC CLUB',
@@ -444,6 +448,8 @@ export const SHELL_LABELS: Record<ShellLocale, ClientTranslations> = {
     navSession: 'Live Session',
     navMenu: 'Bar Menu',
     navNotifications: 'Notifications',
+    navTournaments: 'Tournaments',
+    navSettings: 'Settings',
     navSplash: 'Splash',
     navOnboarding: 'Onboarding',
     navLogin: 'Sign In',
@@ -459,7 +465,7 @@ export const SHELL_LABELS: Record<ShellLocale, ClientTranslations> = {
     freePlacesLabel: 'Free PCs',
     refreshApiButton: 'Refresh API',
     footerShellNote: 'OBSIDIAN PC CLUB • Client Web Application',
-    weekBadge: 'Week 6 • Bar & Notifications',
+    weekBadge: 'Week 7 • Tournaments, Profile & Settings',
     logoutNotice: 'You have successfully signed out.',
 
     splashAria: 'OBSIDIAN PC CLUB Splash Screen',
