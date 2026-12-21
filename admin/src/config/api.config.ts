@@ -31,3 +31,14 @@ export const sessionExtendUrl = (id: string) => `/sessions/${id}/extend`;
 export const sessionRelocateUrl = (id: string) => `/sessions/${id}/relocate`;
 //The receipt lives in the payments module, not in sessions
 export const receiptUrl = (sessionId: string) => `/payments/receipt/${sessionId}`;
+
+//week 6: bar (menu + order queue) and the balance journal
+//GET /store/menu -> { promo, categories, items }; POST /store/menu, PATCH + DELETE /store/menu/:id are ADMIN only
+export const menuUrl = () => "/store/menu";
+export const menuItemUrl = (id: string) => `/store/menu/${id}`;
+//GET /store/orders is the ADMIN queue; POST creates an order in an active session; PATCH .../status moves new -> preparing -> issued
+export const ordersUrl = () => "/store/orders";
+export const orderStatusUrl = (id: string) => `/store/orders/${id}/status`;
+
+//The balance journal (balance_ledger): ADMIN only, { items, total, page, limit }
+export const balanceTransactionsUrl = () => "/payments/transactions";
