@@ -6,6 +6,7 @@ export type BarCategoryKey =
   | 'tea'
   | 'snacks'
   | 'fastfood'
+  | 'pizza'
   | 'desserts'
   | 'dymochok'
 

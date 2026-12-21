@@ -14,6 +14,7 @@ import type { ShellLocale } from '../i18n/shellLabels'
 import type { AuthSession } from '../types/auth'
 import type { HomeDashboardData } from '../types/catalog'
 import { generateScannableQrMatrix } from '../utils/qrCodeGenerator'
+import { CLUB_HERO_IMAGE } from '../utils/clubMedia'
 
 interface HomeScreenProps {
   locale?: ShellLocale
@@ -297,8 +298,18 @@ export function HomeScreen({
   return (
     <section aria-label={t.aria} className="mx-auto flex w-full flex-col gap-6 py-3 sm:py-5">
       {/* Блок 1: Логотип клубу + внутрішня навігація Головної */}
-      <div className="rounded-3xl border border-zinc-800 bg-gradient-to-br from-zinc-900/95 via-zinc-900/90 to-violet-950/30 p-5 shadow-2xl sm:p-7">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="relative overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-900/95 p-5 shadow-2xl sm:p-7">
+        <img
+          src={CLUB_HERO_IMAGE}
+          alt="OBSIDIAN PC CLUB"
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-30"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-zinc-950/95 via-zinc-950/80 to-zinc-950/65"
+        />
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-violet-500/40 bg-violet-600/20 font-mono text-xl font-black tracking-tighter text-violet-300 shadow-lg shadow-violet-600/20">
               OB

@@ -48,13 +48,14 @@ const CATEGORY_RULES: Array<{
   patterns: RegExp[]
 }> = [
   { key: 'dymochok', patterns: [/димочок/i, /dymochok/i, /hookah/i, /кальян/i] },
-  { key: 'coffee', patterns: [/кава/i, /coffee/i, /латте|капучино|еспресо|американо/i] },
+  { key: 'pizza', patterns: [/піца/i, /pizza/i] },
+  { key: 'desserts', patterns: [/десерт/i, /dessert/i, /брауні|пончик|сирник|тірамісу|чізкейк|чизкейк|мафін|круасан|морозиво/i] },
+  { key: 'coffee', patterns: [/кава/i, /coffee/i, /латте|лате|капучино|еспресо|американо|флет\s*вайт|гарячий\s*шоколад|мока/i] },
   { key: 'energy', patterns: [/енергетик/i, /energy/i, /monster|red\s*bull|burn|non\s*stop|hell/i] },
-  { key: 'tea', patterns: [/чай/i, /\btea\b/i, /матча/i] },
-  { key: 'soda', patterns: [/газован/i, /soda/i, /cola|pepsi|sprite|fanta|schweppes|напої|drinks/i] },
-  { key: 'fastfood', patterns: [/фастфуд/i, /fast\s*food/i, /бургер|хот-дог|сендвіч|піца|фрі|нагетс|шаурм/i] },
-  { key: 'desserts', patterns: [/десерт/i, /dessert/i, /торт|мафін|круасан|шоколад|тістечко|морозиво/i] },
-  { key: 'snacks', patterns: [/снек/i, /snack/i, /чипс|горіш|сухар|попкорн|lay'?s|pringles/i] },
+  { key: 'tea', patterns: [/чай/i, /\btea\b/i, /матча|earl\s*grey/i] },
+  { key: 'soda', patterns: [/газован/i, /soda/i, /coca|pepsi|sprite|fanta|schweppes|моршинська|напої|drinks/i] },
+  { key: 'fastfood', patterns: [/фастфуд/i, /fast\s*food/i, /бургер|хот-дог|сендвіч|кесадилья|фрі|нагетс|шаурм/i] },
+  { key: 'snacks', patterns: [/снек/i, /snack/i, /чипс|чіпс|арахіс|фісташк|горіш|грінк|сухар|попкорн|начос|кульки|батончик|lay'?s|pringles/i] },
 ]
 
 function resolveMenuCategory(

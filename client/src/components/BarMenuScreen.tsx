@@ -17,6 +17,7 @@ import type {
   BarOrderStatus,
 } from '../types/bar'
 import type { LiveSessionDto } from '../types/session'
+import { resolveMenuItemPhoto } from '../utils/clubMedia'
 
 interface BarMenuScreenProps {
   locale?: ShellLocale
@@ -42,6 +43,7 @@ const CATEGORY_ORDER: BarCategoryKey[] = [
   'tea',
   'snacks',
   'fastfood',
+  'pizza',
   'desserts',
   'dymochok',
 ]
@@ -71,6 +73,7 @@ const BAR_TEXT = {
       tea: 'Чай',
       snacks: 'Снеки',
       fastfood: 'Фастфуд',
+      pizza: 'Піца',
       desserts: 'Десерти',
       dymochok: 'Димочок',
     } as Record<BarCategoryKey, string>,
@@ -124,6 +127,7 @@ const BAR_TEXT = {
       tea: 'Tea',
       snacks: 'Snacks',
       fastfood: 'Fast Food',
+      pizza: 'Pizza',
       desserts: 'Desserts',
       dymochok: 'Dymochok',
     } as Record<BarCategoryKey, string>,
@@ -314,7 +318,7 @@ export function BarMenuScreen({
   return (
     <section
       aria-label={t.aria}
-      className="mx-auto flex w-full max-w-6xl flex-col gap-6 py-3 sm:py-6"
+      className="mx-auto flex w-full max-w-6xl flex-col gap-6 py-2 sm:py-4"
     >
       <div className="rounded-3xl border border-zinc-800 bg-zinc-900/90 p-5 shadow-2xl sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -440,29 +444,39 @@ export function BarMenuScreen({
                 return (
                   <div
                     key={item.id}
-                    className={`flex flex-col justify-between rounded-2xl border p-4 transition ${
+                    className={`flex flex-col justify-between overflow-hidden rounded-2xl border p-4 transition ${
                       item.isDymochok
                         ? 'border-amber-500/40 bg-gradient-to-br from-zinc-900 to-amber-950/20'
                         : 'border-zinc-800 bg-zinc-900/90'
                     }`}
                   >
                     <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="rounded-md border border-zinc-700 bg-zinc-950 px-2 py-0.5 text-[11px] font-semibold text-zinc-300">
-                          {t.categories[item.category]}
-                        </span>
-                        {item.isDymochok && (
-                          <span className="rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-300 uppercase">
-                            {t.dymochokBadge}
+                      <div className="relative mb-3 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950">
+                        <img
+                          src={resolveMenuItemPhoto(item.name, item.category)}
+                          alt={item.name}
+                          loading="lazy"
+                          className="aspect-[16/10] w-full object-cover"
+                        />
+                        <div className="absolute top-2 left-2 flex flex-wrap items-center gap-1.5">
+                          <span className="rounded-md border border-zinc-700/80 bg-zinc-950/85 px-2 py-0.5 text-[11px] font-semibold text-zinc-200 backdrop-blur-sm">
+                            {t.categories[item.category]}
                           </span>
-                        )}
+                          {item.isDymochok && (
+                            <span className="rounded-md border border-amber-400/50 bg-amber-950/85 px-2 py-0.5 text-[10px] font-bold text-amber-300 uppercase backdrop-blur-sm">
+                              {t.dymochokBadge}
+                            </span>
+                          )}
+                        </div>
                       </div>
 
-                      <h3 className="mt-2.5 text-base font-bold text-white">
-                        {item.name}
+                      <h3 className="text-base font-bold text-white">
+                        {localizeDynamicText(item.name, locale)}
                       </h3>
                       {item.description && (
-                        <p className="mt-1 text-xs text-zinc-400">{item.description}</p>
+                        <p className="mt-1 text-xs text-zinc-400">
+                          {localizeDynamicText(item.description, locale)}
+                        </p>
                       )}
                     </div>
 
@@ -539,7 +553,7 @@ export function BarMenuScreen({
                 >
                   <div className="min-w-0">
                     <div className="truncate font-semibold text-zinc-100">
-                      {item.name}
+                      {localizeDynamicText(item.name, locale)}
                     </div>
                     <div className="text-[11px] text-zinc-400">
                       {quantity} × {item.price} {t.currencyUnit}
@@ -672,7 +686,7 @@ export function BarMenuScreen({
                           className="flex justify-between gap-2"
                         >
                           <span className="truncate">
-                            {line.name} × {line.quantity}
+                            {localizeDynamicText(line.name, locale)} × {line.quantity}
                           </span>
                           <span className="font-mono text-zinc-400">
                             {line.subtotal} {t.currencyUnit}

@@ -359,8 +359,15 @@ export async function equipAchievementFrame(
   }
 }
 
-export async function fetchMySessionHistory(): Promise<ClientSessionHistoryItemDto[]> {
-  const candidatePaths = ['/sessions/my', '/sessions/my-history', '/sessions/history']
+export async function fetchMySessionHistory(
+  userId?: string,
+): Promise<ClientSessionHistoryItemDto[]> {
+  const candidatePaths = [
+    ...(userId ? [`/users/${encodeURIComponent(userId)}/sessions`] : []),
+    '/sessions/my',
+    '/sessions/my-history',
+    '/sessions/history',
+  ]
 
   for (const path of candidatePaths) {
     try {

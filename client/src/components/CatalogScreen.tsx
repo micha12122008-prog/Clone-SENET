@@ -9,6 +9,7 @@ import {
   localizePlaceStatus,
 } from '../i18n/localizeDynamicText'
 import type { ShellLocale } from '../i18n/shellLabels'
+import { resolveZonePhoto } from '../utils/clubMedia'
 import type {
   CatalogSnapshotData,
   CatalogZoneDto,
@@ -60,7 +61,7 @@ const CATALOG_TEXT = {
       VR: 'Віртуальна реальність вільного руху (VR-room)',
     },
     freeOfTotal: (free: number, total: number) => `Вільно ${free} з ${total} місць`,
-    hallPhotoBadge: 'Фото залу (заглушка)',
+    hallPhotoBadge: 'Фото залу',
     hourlyRateLabel: 'Базовий тариф',
     perHourUnit: 'грн / год',
     currencyUnit: 'грн',
@@ -97,7 +98,7 @@ const CATALOG_TEXT = {
       VR: 'Room-scale Virtual Reality Arena (VR-room)',
     },
     freeOfTotal: (free: number, total: number) => `${free} of ${total} seats free`,
-    hallPhotoBadge: 'Hall Photo (Placeholder)',
+    hallPhotoBadge: 'Hall Photo',
     hourlyRateLabel: 'Base Hourly Rate',
     perHourUnit: 'UAH / hr',
     currencyUnit: 'UAH',
@@ -506,26 +507,19 @@ export function CatalogScreen({
               </span>
             </div>
 
-            {/* Ілюстрація-заглушка ігрового залу */}
-            <div className="my-5 flex h-40 flex-col items-center justify-center rounded-2xl border border-dashed border-zinc-700/80 bg-zinc-950/70 p-4 text-center">
-              <svg
-                viewBox="0 0 120 64"
-                className="h-16 w-32 text-violet-400/80"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-              >
-                <rect x="8" y="10" width="38" height="26" rx="3" />
-                <rect x="74" y="10" width="38" height="26" rx="3" />
-                <path d="M20 42h14M86 42h14M27 36v6M93 36v6" />
-                <rect x="44" y="22" width="32" height="24" rx="3" stroke="#10b981" />
-                <path d="M52 52h16M60 46v6" stroke="#10b981" />
-              </svg>
-              <div className="mt-2 text-xs font-bold text-zinc-200">
-                {localizeDynamicText(activeZone.hallPhotoLabel, locale)}
-              </div>
-              <div className="mt-0.5 text-[11px] text-zinc-400">
-                {localizeDynamicText(activeZone.hallPhotoCaption, locale)}
+            <div className="relative my-4 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950">
+              <img
+                src={resolveZonePhoto(activeZone.name, activeZone.deviceType)}
+                alt={localizeDynamicText(activeZone.name, locale)}
+                className="h-48 w-full object-cover"
+              />
+              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-zinc-950/95 via-zinc-950/70 to-transparent px-4 py-3">
+                <div className="text-xs font-bold text-white">
+                  {localizeDynamicText(activeZone.hallPhotoLabel, locale)}
+                </div>
+                <div className="mt-0.5 text-[11px] text-zinc-300">
+                  {localizeDynamicText(activeZone.hallPhotoCaption, locale)}
+                </div>
               </div>
             </div>
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { localizeDynamicText } from '../i18n/localizeDynamicText'
 import { SHELL_LABELS, type ShellLocale } from '../i18n/shellLabels'
 import type { OpenApiSkeletonState } from '../types/openapi'
+import { CLUB_HERO_IMAGE } from '../utils/clubMedia'
 
 interface SplashScreenProps {
   locale?: ShellLocale
@@ -38,9 +39,15 @@ export function SplashScreen({
       className="mx-auto flex w-full max-w-4xl flex-col items-center justify-center py-6 sm:py-10"
     >
       <div className="relative w-full overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-900/90 p-6 shadow-2xl sm:p-10">
+        <img
+          src={CLUB_HERO_IMAGE}
+          alt="OBSIDIAN PC CLUB"
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-30"
+        />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(139,92,246,0.16),transparent_60%)]"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-zinc-950/80 via-zinc-950/85 to-zinc-950/95"
         />
 
         <div className="relative z-10 flex flex-col items-center text-center">

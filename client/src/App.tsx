@@ -302,56 +302,36 @@ export function App() {
               </>
             )}
 
-            <button
-              type="button"
-              onClick={() => setActiveView('splash')}
-              className={`cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition ${
-                activeView === 'splash'
-                  ? 'bg-violet-600 text-white shadow-sm shadow-violet-600/30'
-                  : 'text-zinc-300 hover:bg-zinc-900 hover:text-white'
-              }`}
-            >
-              {labels.navSplash}
-            </button>
+            {!authSession && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoginNotice(null)
+                    setActiveView('login')
+                  }}
+                  className={`cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                    activeView === 'login' || activeView === 'password-reset'
+                      ? 'bg-violet-600 text-white shadow-sm shadow-violet-600/30'
+                      : 'text-zinc-300 hover:bg-zinc-900 hover:text-white'
+                  }`}
+                >
+                  {labels.navLogin}
+                </button>
 
-            <button
-              type="button"
-              onClick={() => setActiveView('onboarding')}
-              className={`cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition ${
-                activeView === 'onboarding'
-                  ? 'bg-violet-600 text-white shadow-sm shadow-violet-600/30'
-                  : 'text-zinc-300 hover:bg-zinc-900 hover:text-white'
-              }`}
-            >
-              {labels.navOnboarding}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setLoginNotice(null)
-                setActiveView('login')
-              }}
-              className={`cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition ${
-                activeView === 'login' || activeView === 'password-reset'
-                  ? 'bg-violet-600 text-white shadow-sm shadow-violet-600/30'
-                  : 'text-zinc-300 hover:bg-zinc-900 hover:text-white'
-              }`}
-            >
-              {labels.navLogin}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveView('register')}
-              className={`cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition ${
-                activeView === 'register' || activeView === 'otp'
-                  ? 'bg-violet-600 text-white shadow-sm shadow-violet-600/30'
-                  : 'text-zinc-300 hover:bg-zinc-900 hover:text-white'
-              }`}
-            >
-              {labels.navRegister}
-            </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveView('register')}
+                  className={`cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                    activeView === 'register' || activeView === 'otp'
+                      ? 'bg-violet-600 text-white shadow-sm shadow-violet-600/30'
+                      : 'border border-violet-500/40 bg-violet-500/10 text-violet-300 hover:bg-violet-500/20'
+                  }`}
+                >
+                  {labels.navRegister}
+                </button>
+              </>
+            )}
 
             {authSession && (
               <>
@@ -380,18 +360,6 @@ export function App() {
                 </button>
               </>
             )}
-
-            <button
-              type="button"
-              onClick={() => setActiveView('openapi')}
-              className={`cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold transition ${
-                activeView === 'openapi'
-                  ? 'bg-violet-600 text-white shadow-sm shadow-violet-600/30'
-                  : 'text-zinc-300 hover:bg-zinc-900 hover:text-white'
-              }`}
-            >
-              {labels.navApiContract}
-            </button>
           </nav>
 
           <div className="flex items-center gap-3">
@@ -443,7 +411,7 @@ export function App() {
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 py-4 sm:px-6">
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-start px-4 py-6 sm:px-6">
         {activeView === 'home' && (
           <HomeScreen
             locale={shellLocale}
@@ -696,8 +664,31 @@ export function App() {
       </main>
 
       <footer className="border-t border-zinc-800/80 bg-zinc-950/90">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-zinc-400 sm:px-6">
-          <div>{labels.footerShellNote}</div>
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs text-zinc-400 sm:px-6">
+          <div className="flex flex-wrap items-center gap-3">
+            <span>{labels.footerShellNote}</span>
+            <button
+              type="button"
+              onClick={() => setActiveView('splash')}
+              className="cursor-pointer text-zinc-400 transition hover:text-zinc-200"
+            >
+              {labels.navSplash}
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveView('onboarding')}
+              className="cursor-pointer text-zinc-400 transition hover:text-zinc-200"
+            >
+              {labels.navOnboarding}
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveView('openapi')}
+              className="cursor-pointer text-zinc-400 transition hover:text-zinc-200"
+            >
+              {labels.navApiContract}
+            </button>
+          </div>
           <div className="flex flex-wrap items-center gap-4">
             <span>
               {labels.workingHoursLabel}:{' '}
