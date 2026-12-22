@@ -28,6 +28,8 @@ export const queryKeys = {
         all: ["sessions"] as const,
         active: () => ["sessions", "active"] as const,
         journal: () => ["sessions", "journal"] as const,
+        //week 7: the history of one client (the client card); it stays under `all`, so every session mutation reloads it
+        byUser: (userId: string | null) => ["sessions", "by-user", userId] as const,
         receipt: (sessionId: string | null) => ["sessions", "receipt", sessionId] as const,
     },
     clients: {
@@ -47,6 +49,14 @@ export const queryKeys = {
         all: ["balance"] as const,
         //week 7: the same journal filtered by a client (the client card); without userId — the whole club journal
         journal: (userId?: string) => (userId ? (["balance", "journal", userId] as const) : (["balance", "journal"] as const)),
+    },
+    //week 8: the aggregates of the analytics screen (the dashboard has its own key: ["dashboard", "snapshot"])
+    analytics: {
+        all: ["analytics"] as const,
+        revenue: (period: string) => ["analytics", "revenue", period] as const,
+        utilization: () => ["analytics", "utilization"] as const,
+        barSales: () => ["analytics", "bar-sales"] as const,
+        schedule: (date: string) => ["analytics", "schedule", date] as const,
     },
     tournaments: {
         all: ["tournaments"] as const,

@@ -1,9 +1,8 @@
 //Week 7 (admin part: tournaments). Contract: backend/src/modules/tournaments (TournamentsController, tournaments.dto.ts).
 //
-//BLIND-W7: the backend in the archive is on week 6, where the tournaments module is only the week-1 skeleton:
-//the endpoints exist, but there is no admin guard, no entry-fee charge, `bracketType` / `description` are not saved,
-//and there is NO endpoint to add a match. The shapes below follow the current DTOs; every place where the week 7 backend
-//may differ is marked with `BLIND-W7` (search the admin code for it) so it can be re-checked when the week 7 backend arrives.
+//Adapted to the week 7 backend (the blind spots of the previous week are resolved): POST /tournaments/:id/matches exists,
+//the winner is `winnerName` (the name of a participant), `format` is a text field that keeps «1×1 · Single Elimination» in one value,
+//the game comes back as «CS2» / «Dota 2» / «Valorant» / «FIFA».
 
 //The four games of the ТЗ
 export const TOURNAMENT_GAMES = ["CS2", "DOTA2", "VALORANT", "FIFA"] as const;
@@ -17,6 +16,18 @@ export type TournamentFormat = (typeof TOURNAMENT_FORMATS)[number];
 export const BRACKET_TYPES = ["SINGLE_ELIMINATION", "DOUBLE_ELIMINATION", "ROUND_ROBIN"] as const;
 export type BracketType = (typeof BRACKET_TYPES)[number];
 
+//What the backend stores: `format` is one text column. POST sends the format («1×1» / «5×5») and `bracketType` («Single Elimination» ...);
+//the week 7 service joins them into «5×5 · Single Elimination». The mapper parses the same text back into the two admin fields.
+export const FORMAT_API_VALUE: Record<TournamentFormat, string> = {
+    SOLO_1X1: "1×1",
+    TEAM_5X5: "5×5",
+};
+export const BRACKET_API_VALUE: Record<BracketType, string> = {
+    SINGLE_ELIMINATION: "Single Elimination",
+    DOUBLE_ELIMINATION: "Double Elimination",
+    ROUND_ROBIN: "Round Robin",
+};
+
 //Prisma enum TournamentStatus (the database stores «реєстрація» / «live» / «завершено», the API sends the enum keys)
 export const TOURNAMENT_STATUSES = ["REGISTRATION", "LIVE", "COMPLETED"] as const;
 export type TournamentStatus = (typeof TOURNAMENT_STATUSES)[number];
@@ -27,7 +38,7 @@ export interface Tournament {
     title: string;
     game: string;//kept as string: a value outside the 4 games must still be displayed
     format: TournamentFormat | null;
-    bracketType: BracketType | null;//null — the backend did not send it (the week-1 service does not save it)
+    bracketType: BracketType | null;//parsed from the text `format` of the backend; null — the text has no known bracket type
     status: TournamentStatus;
     prizePool: number;
     entryFee: number;//0 — free registration
@@ -64,7 +75,8 @@ export interface TournamentDetails extends Tournament {
     applicants: TournamentApplicant[];
 }
 
-//POST /tournaments (CreateTournamentDto). The backend uses forbidNonWhitelisted, so only the DTO fields are sent.
+//POST /tournaments (CreateTournamentDto). The backend uses forbidNonWhitelisted, so only the DTO fields are sent
+//(the service turns `format` / `bracketType` into the text the backend stores, see FORMAT_API_VALUE / BRACKET_API_VALUE).
 export interface CreateTournamentInput {
     title: string;
     game: TournamentGame;
@@ -72,21 +84,21 @@ export interface CreateTournamentInput {
     bracketType: BracketType;
     prizePool: number;
     entryFee: number;
-    maxParticipants: number;//the number of slots
+    maxSlots: number;//the number of slots (CreateTournamentDto.maxSlots)
     startTime: string;//ISO 8601
     streamUrl?: string;
 }
 
-//BLIND-W7: POST /tournaments/:id/matches does not exist in the week 6 backend. The body is a guess:
-//a row of the ordered list with two participants. `orderIndex` is the position in the list.
+//POST /tournaments/:id/matches (CreateMatchDto, ADMIN): a row of the ordered list with two participants.
+//`orderIndex` is the position in the list; the winner stays empty until the admin writes it.
 export interface CreateMatchInput {
     participant1: string;
     participant2: string;
     orderIndex: number;
 }
 
-//PATCH /tournaments/:id/matches/:matchId (UpdateMatchScoreDto). score1/score2 are required by the DTO,
-//the winner is sent as `winnerId` (the week-1 service stores it into `winnerName`, i.e. it is the participant name).
+//PATCH /tournaments/:id/matches/:matchId (UpdateMatchScoreDto, ADMIN). The winner is sent as `winnerName`,
+//the name of participant1 or participant2 (`winnerId` is only a backend alias of the same field).
 export interface SetMatchWinnerInput {
     score1: number;
     score2: number;
