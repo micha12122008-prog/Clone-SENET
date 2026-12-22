@@ -8,8 +8,15 @@ export interface Client {
     lastName?: string | null;
 }
 
+//Week 7: the client card of the admin. GET /users and GET /users/:id return the user without passwordHash, so the balance is there too.
+export interface ClientProfile extends Client {
+    balance: number;//Prisma Decimal comes as a string, the mapper turns it into a number
+    totalPlayTimeMinutes: number;
+    createdAt: string;
+}
+
 export interface ClientsPage {
-    items: Client[];
+    items: ClientProfile[];
     total: number;
     page: number;
     limit: number;

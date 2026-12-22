@@ -33,6 +33,7 @@ export const queryKeys = {
     clients: {
         all: ["clients"] as const,
         search: (search: string) => ["clients", "search", search] as const,
+        profile: (id: string | null) => ["clients", "profile", id] as const,
     },
     menu: {
         all: ["menu"] as const,
@@ -44,6 +45,12 @@ export const queryKeys = {
     },
     balance: {
         all: ["balance"] as const,
-        journal: () => ["balance", "journal"] as const,
+        //week 7: the same journal filtered by a client (the client card); without userId — the whole club journal
+        journal: (userId?: string) => (userId ? (["balance", "journal", userId] as const) : (["balance", "journal"] as const)),
+    },
+    tournaments: {
+        all: ["tournaments"] as const,
+        list: () => ["tournaments", "list"] as const,
+        detail: (id: string | null) => ["tournaments", "detail", id] as const,
     },
 };
