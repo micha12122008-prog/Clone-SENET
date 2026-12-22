@@ -12,11 +12,11 @@ export function ZoneLoadChart() {
     return (
         <ChartCard
             title="Завантаженість зон"
-            caption={query.data ? `Середня завантаженість: ${query.data.averagePercent}%` : undefined}
+            caption={query.data ? `Останні 7 днів. Середня завантаженість: ${query.data.averagePercent}%` : undefined}
             query={query}
         >
             {(report) =>
-                report.zones.length === 0 ? (
+                report.zones.every((z) => z.percent === 0) ? (
                     <EmptyChart />
                 ) : (
                     <div className="h-64">
@@ -36,24 +36,15 @@ export function ZoneLoadChart() {
     );
 }
 
-//Peak hours: the load by the hour of the day; the three busiest hours are highlighted
-const PEAK_COUNT = 3;
-
+//Peak hours: the load by the hour of the day; the hours that the backend calls peak (`peakHours`) are highlighted
 export function PeakHoursChart() {
     const query = useUtilization();
 
     return (
-        <ChartCard title="Пікові години" caption="Завантаженість за годинами доби" query={query}>
+        <ChartCard title="Пікові години" caption="Останні 7 днів, завантаженість за годинами доби" query={query}>
             {(report) => {
-                if (report.hours.length === 0) return <EmptyChart />;
+                if (report.hours.every((h) => h.percent === 0)) return <EmptyChart />;
 
-                const peaks = new Set(
-                    [...report.hours]
-                        .filter((h) => h.percent > 0)
-                        .sort((a, b) => b.percent - a.percent)
-                        .slice(0, PEAK_COUNT)
-                        .map((h) => h.hour),
-                );
                 const data = report.hours.map((h) => ({ ...h, label: hourLabel(h.hour) }));
 
                 return (
@@ -66,7 +57,7 @@ export function PeakHoursChart() {
                                 <Tooltip formatter={percentFormatter} />
                                 <Bar dataKey="percent" name="Завантаженість" radius={[4, 4, 0, 0]}>
                                     {data.map((h) => (
-                                        <Cell key={h.hour} fill={peaks.has(h.hour) ? "#dc2626" : "#93c5fd"} />
+                                        <Cell key={h.hour} fill={h.isPeak ? "#dc2626" : "#93c5fd"} />
                                     ))}
                                 </Bar>
                             </BarChart>

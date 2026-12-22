@@ -34,7 +34,7 @@ export function useBarSales() {
     });
 }
 
-//BLIND-W8: the schedule endpoint does not exist yet — the query ends with an error (404) until the week 8 backend
+//The schedule of one calendar day; switching the date keeps the previous grid until the new one arrives
 export function useSchedule(date: string) {
     return useQuery({
         queryKey: queryKeys.analytics.schedule(date),

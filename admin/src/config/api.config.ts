@@ -60,15 +60,14 @@ export const clientSessionsUrl = (id: string) => `/users/${id}/sessions`;
 //Cash top-up from the club desk: ADMIN only, writes the same balance_ledger as the client's training top-up (isCashAdmin = true)
 export const adminTopUpUrl = () => "/payments/admin-top-up";
 
-//week 8: analytics (AnalyticsController of the backend, ADMIN only). The week 7 backend still returns the week-1 stubs here
-//(zeros and "немає даних"), the aggregates arrive from the week 8 backend. Every shape that is not confirmed is marked `BLIND-W8`.
+//week 8: analytics (AnalyticsController of the backend, ADMIN only)
 //GET /analytics/dashboard-summary: the live numbers of the dashboard widgets
 export const analyticsSummaryUrl = () => "/analytics/dashboard-summary";
-//GET /analytics/revenue?period=day|week|month|year (the stub knows day|week|month|custom; `year` is the one the ТЗ adds)
+//GET /analytics/revenue?period=day|week|month|year (the backend also has `custom` with from / to)
 export const analyticsRevenueUrl = () => "/analytics/revenue";
-//GET /analytics/utilization: the average load, the load of every zone and the peak hours
+//GET /analytics/utilization?period=: the average load, the load of every zone (`byZone`) and of every hour (`hourlyBreakdown`, `peakHours`)
 export const analyticsUtilizationUrl = () => "/analytics/utilization";
-//GET /analytics/popular: the bar sales (`topProducts`)
+//GET /analytics/popular?period=&limit=: the bar sales (`topProducts`, `barSalesByCategory`) and the top tariffs
 export const analyticsPopularUrl = () => "/analytics/popular";
-//BLIND-W8: GET /analytics/schedule?date=YYYY-MM-DD does NOT exist in the backend; the URL and the query are a guess (the schedule of zones and devices by hours)
+//GET /analytics/schedule?date=YYYY-MM-DD: the schedule of zones and devices by the hours 0–23 (optional zoneId, deviceType)
 export const analyticsScheduleUrl = () => "/analytics/schedule";

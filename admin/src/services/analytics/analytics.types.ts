@@ -1,53 +1,55 @@
-//Week 8 (admin part: analytics and the live dashboard). Contract: backend/src/modules/analytics (AnalyticsController, ADMIN only).
-//
-//BLIND-W8: the backend in the archive is on week 7: AnalyticsController still returns the week-1 stubs (zeros, empty arrays,
-//the text "немає даних"). Only the endpoint names and the top-level fields of those stubs are known; everything else below
-//(the shape of a chart row, the zone load, the schedule) is a guess made from the ТЗ of week 8. Every such place is marked with
-//`BLIND-W8` (search the admin code for it) so it can be re-checked when the week 8 backend arrives. The mappers in
-//analytics.mappers.ts are tolerant on purpose: a missing field becomes 0 / an empty list, never an exception.
+//Week 8 (admin part: analytics and the live dashboard). Contract: backend/src/modules/analytics (AnalyticsController, ADMIN only,
+//analytics.service.ts, dto/analytics.dto.ts). The shapes below are the models of the admin; analytics.mappers.ts turns the responses into them.
 
-//The hours of one calendar day, 0–23 (the columns of the schedule and the bars of the peak hours)
+//The hours of one calendar day, 0–23 (the columns of the schedule and the bars of the hourly load)
 export const HOURS_OF_DAY = Array.from({ length: 24 }, (_, hour) => hour);
 
-//The periods of the revenue chart (ТЗ: day, week, month and year)
+//The periods of the revenue chart (the backend also knows `custom` with from / to; the screen does not use it)
 export const REVENUE_PERIODS = ["day", "week", "month", "year"] as const;
 export type RevenuePeriod = (typeof REVENUE_PERIODS)[number];
 
-//One bar / point of the revenue chart
+//One bar of the revenue chart. The bucket is an hour (day), a day (week, month) or a month (year): the backend decides it.
 export interface RevenuePoint {
-    label: string;//«14:00», «пн», «12.12», «грудень» — the backend decides the bucket, the admin only shows it
-    revenue: number;//UAH
+    label: string;//«14:00», «12-21», «2026-12»
+    revenue: number;//UAH: sessions + bar (the backend counts them once)
+    sessionsRevenue: number;
+    barRevenue: number;
 }
 
 export interface RevenueReport {
     period: RevenuePeriod;
     total: number;//UAH for the whole period
+    sessionsTotal: number;
+    barTotal: number;
     points: RevenuePoint[];
 }
 
 //The load of one zone, 0–100 %
 export interface ZoneLoad {
-    zoneId: string | null;
+    zoneId: string;
     zoneName: string;
     percent: number;
 }
 
-//The load of one hour of the day, 0–100 % (the peak hours are the highest bars)
+//The load of one hour of the day, 0–100 %; `isPeak` marks the peak hours that the backend picked
 export interface HourLoad {
     hour: number;//0–23
     percent: number;
+    isPeak: boolean;
 }
 
 export interface UtilizationReport {
     averagePercent: number;
     zones: ZoneLoad[];
-    hours: HourLoad[];
+    hours: HourLoad[];//always the 24 hours of the day, or an empty list when the backend sent none
 }
 
-//One item of the bar sales chart
+//One item of the bar sales chart (a product of the menu)
 export interface BarSaleItem {
+    id: string;
     name: string;
-    quantity: number;
+    category: string;
+    quantity: number;//portions sold
     revenue: number;//UAH
 }
 
@@ -59,17 +61,21 @@ export interface BarSalesReport {
 export const SCHEDULE_STATES = ["FREE", "BUSY", "BOOKED", "REPAIR"] as const;
 export type ScheduleState = (typeof SCHEDULE_STATES)[number];
 
-//Zone row: how loaded the zone is in every hour (busy places of total places)
+//Zone row: how the places of the zone are used in one hour
 export interface ScheduleZoneHour {
     hour: number;//0–23
     busyPlaces: number;
-    totalPlaces: number;
+    bookedPlaces: number;
+    freePlaces: number;
+    maintenancePlaces: number;
+    percent: number;//(busy + booked) of the working places, 0–100
 }
 
-//Device row: the state of one place in every hour
+//Device row: the state of one place in one hour
 export interface ScheduleDeviceHour {
     hour: number;//0–23
     state: ScheduleState;
+    userLabel: string | null;//the client of the session / the booking, if there is one
 }
 
 export interface ScheduleDevice {
@@ -81,11 +87,12 @@ export interface ScheduleDevice {
 export interface ScheduleZone {
     id: string;
     name: string;
+    totalPlaces: number;
     hours: ScheduleZoneHour[];
     devices: ScheduleDevice[];
 }
 
-//BLIND-W8: the schedule of zones and devices by hours for one calendar day
+//GET /analytics/schedule: the schedule of zones and devices by hours for one calendar day (the club time zone, Europe/Kyiv)
 export interface ScheduleReport {
     date: string;//YYYY-MM-DD
     zones: ScheduleZone[];

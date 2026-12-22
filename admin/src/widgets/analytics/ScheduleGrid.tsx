@@ -7,7 +7,7 @@ import { SCHEDULE_STATE_CLASS, SCHEDULE_STATE_LABEL, hourLabel, loadClass, today
 
 //The schedule of zones and devices by hours for one calendar day. A zone row shows how many places are busy in every hour;
 //a zone can be opened to see its devices (every device has one of the four place states in every hour).
-//BLIND-W8: GET /analytics/schedule?date= does not exist in the week 7 backend — the card shows the error with "Спробувати знову" until week 8.
+//Data: GET /analytics/schedule?date=YYYY-MM-DD (the club day, Europe/Kyiv).
 export function ScheduleGrid() {
     const [date, setDate] = useState(todayLocalDate);
     const [openedZones, setOpenedZones] = useState<ReadonlySet<string>>(new Set());
@@ -82,8 +82,8 @@ export function ScheduleGrid() {
                                                     {zone.hours.map((slot) => (
                                                         <td
                                                             key={slot.hour}
-                                                            title={`${zone.name}, ${hourLabel(slot.hour)}: ${slot.busyPlaces} із ${slot.totalPlaces}`}
-                                                            className={`h-6 rounded-sm ${loadClass(slot.busyPlaces, slot.totalPlaces)}`}
+                                                            title={`${zone.name}, ${hourLabel(slot.hour)}: зайнято ${slot.busyPlaces}, бронь ${slot.bookedPlaces}, вільно ${slot.freePlaces}, ремонт ${slot.maintenancePlaces}`}
+                                                            className={`h-6 rounded-sm ${loadClass(slot.percent, zone.totalPlaces)}`}
                                                         />
                                                     ))}
                                                 </tr>
@@ -96,7 +96,7 @@ export function ScheduleGrid() {
                                                             {device.hours.map((slot) => (
                                                                 <td
                                                                     key={slot.hour}
-                                                                    title={`${device.name}, ${hourLabel(slot.hour)}: ${SCHEDULE_STATE_LABEL[slot.state]}`}
+                                                                    title={`${device.name}, ${hourLabel(slot.hour)}: ${SCHEDULE_STATE_LABEL[slot.state]}${slot.userLabel ? ` · ${slot.userLabel}` : ""}`}
                                                                     className={`h-4 rounded-sm ${SCHEDULE_STATE_CLASS[slot.state]}`}
                                                                 />
                                                             ))}

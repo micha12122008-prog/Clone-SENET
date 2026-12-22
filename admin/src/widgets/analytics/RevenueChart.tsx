@@ -1,12 +1,13 @@
 import { useState } from "react";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Button } from "../../ui";
 import { useRevenue } from "../../hooks/analytics/analytics.hooks";
 import { REVENUE_PERIODS, type RevenuePeriod } from "../../services/analytics/analytics.types";
 import { ChartCard, EmptyChart } from "./ChartCard";
 import { PERIOD_LABEL, formatUah } from "./analytics.labels";
 
-//Revenue for a day, a week, a month and a year (GET /analytics/revenue?period=). The numbers are aggregates of the backend, nothing is counted here.
+//Revenue for a day, a week, a month and a year (GET /analytics/revenue?period=). The numbers are aggregates of the backend, nothing is counted here:
+//the bars are stacked sessions + bar, which the backend counts once (no double counting).
 export function RevenueChart() {
     const [period, setPeriod] = useState<RevenuePeriod>("week");
     const query = useRevenue(period);
@@ -14,7 +15,11 @@ export function RevenueChart() {
     return (
         <ChartCard
             title="Виручка"
-            caption={query.data ? `Разом: ${formatUah(query.data.total)}` : undefined}
+            caption={
+                query.data
+                    ? `Разом: ${formatUah(query.data.total)} (сесії ${formatUah(query.data.sessionsTotal)} · бар ${formatUah(query.data.barTotal)})`
+                    : undefined
+            }
             query={query}
             toolbar={
                 <div role="group" aria-label="Період" className="flex gap-1">
@@ -33,7 +38,7 @@ export function RevenueChart() {
             }
         >
             {(report) =>
-                report.points.length === 0 ? (
+                report.total === 0 ? (
                     <EmptyChart />
                 ) : (
                     <div className="h-64">
@@ -43,7 +48,9 @@ export function RevenueChart() {
                                 <XAxis dataKey="label" tick={{ fontSize: 12 }} />
                                 <YAxis tick={{ fontSize: 12 }} width={56} />
                                 <Tooltip formatter={(value) => formatUah(Number(value))} />
-                                <Bar dataKey="revenue" name="Виручка" fill="#2563eb" radius={[4, 4, 0, 0]} />
+                                <Legend />
+                                <Bar dataKey="sessionsRevenue" name="Сесії" stackId="revenue" fill="#2563eb" />
+                                <Bar dataKey="barRevenue" name="Бар" stackId="revenue" fill="#d97706" radius={[4, 4, 0, 0]} />
                             </BarChart>
                         </ResponsiveContainer>
                     </div>

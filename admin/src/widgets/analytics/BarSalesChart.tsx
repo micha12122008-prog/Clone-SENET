@@ -3,12 +3,12 @@ import { useBarSales } from "../../hooks/analytics/analytics.hooks";
 import { ChartCard, EmptyChart } from "./ChartCard";
 import { formatUah } from "./analytics.labels";
 
-//Bar sales (the `topProducts` of GET /analytics/popular): how many portions were sold, and the revenue in the tooltip
+//Bar sales (the `topProducts` of GET /analytics/popular, last month): how many portions were sold, and the revenue in the tooltip
 export function BarSalesChart() {
     const query = useBarSales();
 
     return (
-        <ChartCard title="Продажі бару" caption="Найпопулярніші позиції меню" query={query}>
+        <ChartCard title="Продажі бару" caption="Найпопулярніші позиції меню за місяць" query={query}>
             {(report) =>
                 report.items.length === 0 ? (
                     <EmptyChart />
