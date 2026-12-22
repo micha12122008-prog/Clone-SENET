@@ -44,16 +44,30 @@ export const orderStatusUrl = (id: string) => `/store/orders/${id}/status`;
 export const balanceTransactionsUrl = () => "/payments/transactions";
 
 //week 7: tournaments, the client card and the cash top-up
-//GET /tournaments, POST /tournaments (create); GET /tournaments/:id returns the tournament with its ordered matches and applications
+//GET /tournaments, POST /tournaments (create, ADMIN); GET /tournaments/:id returns the tournament with its ordered matches and applications
 export const tournamentsUrl = () => "/tournaments";
 export const tournamentUrl = (id: string) => `/tournaments/${id}`;
-//PATCH .../matches/:matchId writes the winner (exists in the week-1 skeleton)
+//PATCH .../matches/:matchId writes the score and the winner (ADMIN; the winner is `winnerName`, the name of a participant)
 export const tournamentMatchUrl = (id: string, matchId: string) => `/tournaments/${id}/matches/${matchId}`;
-//BLIND-W7: POST /tournaments/:id/matches (add a row to the ordered match list) is NOT in the week 6 backend; the URL is a guess
+//POST /tournaments/:id/matches adds a row to the ordered match list (ADMIN; the winner is empty until the admin writes it)
 export const tournamentMatchesUrl = (id: string) => `/tournaments/${id}/matches`;
 
 //The client card: GET /users/:id (ADMIN or the client himself); the search itself is `usersUrl()` with ?search= (week 4)
 export const clientUrl = (id: string) => `/users/${id}`;
+//The session history of one client for the card: GET /users/:id/sessions (ADMIN or the client himself), the same rows as GET /sessions
+export const clientSessionsUrl = (id: string) => `/users/${id}/sessions`;
 
 //Cash top-up from the club desk: ADMIN only, writes the same balance_ledger as the client's training top-up (isCashAdmin = true)
 export const adminTopUpUrl = () => "/payments/admin-top-up";
+
+//week 8: analytics (AnalyticsController of the backend, ADMIN only)
+//GET /analytics/dashboard-summary: the live numbers of the dashboard widgets
+export const analyticsSummaryUrl = () => "/analytics/dashboard-summary";
+//GET /analytics/revenue?period=day|week|month|year (the backend also has `custom` with from / to)
+export const analyticsRevenueUrl = () => "/analytics/revenue";
+//GET /analytics/utilization?period=: the average load, the load of every zone (`byZone`) and of every hour (`hourlyBreakdown`, `peakHours`)
+export const analyticsUtilizationUrl = () => "/analytics/utilization";
+//GET /analytics/popular?period=&limit=: the bar sales (`topProducts`, `barSalesByCategory`) and the top tariffs
+export const analyticsPopularUrl = () => "/analytics/popular";
+//GET /analytics/schedule?date=YYYY-MM-DD: the schedule of zones and devices by the hours 0–23 (optional zoneId, deviceType)
+export const analyticsScheduleUrl = () => "/analytics/schedule";
