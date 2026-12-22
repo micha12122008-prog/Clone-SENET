@@ -1,0 +1,431 @@
+{
+  "info": {
+    "name": "Week 8 - Analytics & Defense Scenario API (Obsidian PC CLUB)",
+    "description": "Повна Postman-колекція Тижня 8 («Аналітика і захист») для ручного тестування. Усі токени та UUID динамічно підтягуються з реальної БД і зберігаються у pm.collectionVariables із префіксом w8_.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api", "type": "string" },
+    { "key": "w8_adminToken", "value": "", "type": "string" },
+    { "key": "w8_player1Token", "value": "", "type": "string" },
+    { "key": "w8_clientToken", "value": "", "type": "string" },
+    { "key": "w8_clientId", "value": "", "type": "string" },
+    { "key": "w8_zoneId", "value": "", "type": "string" },
+    { "key": "w8_tariffId", "value": "", "type": "string" },
+    { "key": "w8_freePlaceId", "value": "", "type": "string" },
+    { "key": "w8_bookingId", "value": "", "type": "string" },
+    { "key": "w8_sessionId", "value": "", "type": "string" },
+    { "key": "w8_customFrom", "value": "", "type": "string" },
+    { "key": "w8_customTo", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "0. Auth & Dynamic Setup",
+      "item": [
+        {
+          "name": "Login Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.data && json.data.accessToken) {",
+                  "  pm.collectionVariables.set('w8_adminToken', json.data.accessToken);",
+                  "}",
+                  "const today = new Date().toISOString().slice(0, 10);",
+                  "const weekAgo = new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10);",
+                  "pm.collectionVariables.set('w8_customFrom', weekAgo);",
+                  "pm.collectionVariables.set('w8_customTo', today);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"admin@obsidianclub.ua\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Login Demo Player1 (s1mple_pro)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.data && json.data.accessToken) {",
+                  "  pm.collectionVariables.set('w8_player1Token', json.data.accessToken);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"player1@gmail.com\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Check Pre-Seeded Achievements (player1)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w8_player1Token}}" }],
+            "url": "{{baseUrl}}/achievements/my"
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Defense Scenario (Client -> Admin)",
+      "item": [
+        {
+          "name": "1.1 Register New Client",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const ts = Date.now();",
+                  "pm.collectionVariables.set('w8_regEmail', `w8_demo_${ts}@test.ua`);",
+                  "pm.collectionVariables.set('w8_regPhone', `+38067${String(ts).slice(-7)}`);",
+                  "pm.collectionVariables.set('w8_regUsername', `w8_demo_${String(ts).slice(-6)}`);"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.data && json.data.user && json.data.user.id) {",
+                  "  pm.collectionVariables.set('w8_clientId', json.data.user.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{w8_regEmail}}\",\n  \"phone\": \"{{w8_regPhone}}\",\n  \"username\": \"{{w8_regUsername}}\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/register"
+          }
+        },
+        {
+          "name": "1.1b Login New Client",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.data && json.data.accessToken) {",
+                  "  pm.collectionVariables.set('w8_clientToken', json.data.accessToken);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"{{w8_regEmail}}\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "1.2 Client Top-Up Balance (500 UAH)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{w8_clientToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 500,\n  \"method\": \"CARD\"\n}"
+            },
+            "url": "{{baseUrl}}/payments/top-up"
+          }
+        },
+        {
+          "name": "1.3 Get Zones",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && Array.isArray(json.data) && json.data.length > 0) {",
+                  "  const std = json.data.find(z => z.name.includes('Standard')) || json.data[0];",
+                  "  pm.collectionVariables.set('w8_zoneId', std.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/zones"
+          }
+        },
+        {
+          "name": "1.4 Get Tariffs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const zoneId = pm.collectionVariables.get('w8_zoneId');",
+                  "if (json && Array.isArray(json.data) && json.data.length > 0) {",
+                  "  const match = json.data.find(t => t.zoneId === zoneId) || json.data[0];",
+                  "  pm.collectionVariables.set('w8_tariffId', match.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/tariffs"
+          }
+        },
+        {
+          "name": "1.5 Get Free Places",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const zoneId = pm.collectionVariables.get('w8_zoneId');",
+                  "if (json && Array.isArray(json.data) && json.data.length > 0) {",
+                  "  const place = json.data.find(p => p.zoneId === zoneId) || json.data[0];",
+                  "  pm.collectionVariables.set('w8_freePlaceId', place.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/computers?status=вільно"
+          }
+        },
+        {
+          "name": "1.6 Create Booking",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const s = new Date(Date.now() + 5 * 3600000).toISOString();",
+                  "const e = new Date(Date.now() + 6 * 3600000).toISOString();",
+                  "pm.collectionVariables.set('w8_bookingStart', s);",
+                  "pm.collectionVariables.set('w8_bookingEnd', e);"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.data && json.data.id) {",
+                  "  pm.collectionVariables.set('w8_bookingId', json.data.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{w8_clientToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"placeId\": \"{{w8_freePlaceId}}\",\n  \"tariffId\": \"{{w8_tariffId}}\",\n  \"startTime\": \"{{w8_bookingStart}}\",\n  \"endTime\": \"{{w8_bookingEnd}}\"\n}"
+            },
+            "url": "{{baseUrl}}/bookings"
+          }
+        },
+        {
+          "name": "1.7 Admin Views Bookings",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w8_adminToken}}" }],
+            "url": "{{baseUrl}}/bookings"
+          }
+        },
+        {
+          "name": "1.8 Admin Starts Session",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const sid = json && json.data && (json.data.sessionId || json.data.id);",
+                  "if (sid) {",
+                  "  pm.collectionVariables.set('w8_sessionId', sid);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{w8_adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{w8_clientId}}\",\n  \"computerId\": \"{{w8_freePlaceId}}\",\n  \"tariffId\": \"{{w8_tariffId}}\"\n}"
+            },
+            "url": "{{baseUrl}}/sessions/start"
+          }
+        },
+        {
+          "name": "1.9 Get Active Sessions (Live Timer & Cost)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w8_adminToken}}" }],
+            "url": "{{baseUrl}}/sessions/active"
+          }
+        },
+        {
+          "name": "1.10 Admin Stops Session & Charges Balance",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{w8_adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentMethod\": \"BALANCE\"\n}"
+            },
+            "url": "{{baseUrl}}/sessions/{{w8_sessionId}}/stop"
+          }
+        },
+        {
+          "name": "1.11 Client Views History",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w8_clientToken}}" }],
+            "url": "{{baseUrl}}/users/{{w8_clientId}}/sessions"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Admin Analytics",
+      "item": [
+        {
+          "name": "2.1 Dashboard Summary (Current Shift)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w8_adminToken}}" }],
+            "url": "{{baseUrl}}/analytics/dashboard-summary"
+          }
+        },
+        {
+          "name": "2.2 Revenue - Day",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w8_adminToken}}" }],
+            "url": "{{baseUrl}}/analytics/revenue?period=day"
+          }
+        },
+        {
+          "name": "2.3 Revenue - Week",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w8_adminToken}}" }],
+            "url": "{{baseUrl}}/analytics/revenue?period=week"
+          }
+        },
+        {
+          "name": "2.4 Revenue - Month",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w8_adminToken}}" }],
+            "url": "{{baseUrl}}/analytics/revenue?period=month"
+          }
+        },
+        {
+          "name": "2.5 Revenue - Year",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w8_adminToken}}" }],
+            "url": "{{baseUrl}}/analytics/revenue?period=year"
+          }
+        },
+        {
+          "name": "2.6 Revenue - Custom",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w8_adminToken}}" }],
+            "url": "{{baseUrl}}/analytics/revenue?period=custom&from={{w8_customFrom}}&to={{w8_customTo}}"
+          }
+        },
+        {
+          "name": "2.7 Utilization (Zones & Peak Hours)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w8_adminToken}}" }],
+            "url": "{{baseUrl}}/analytics/utilization?period=week"
+          }
+        },
+        {
+          "name": "2.8 Popular Tariffs & Bar Sales",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w8_adminToken}}" }],
+            "url": "{{baseUrl}}/analytics/popular?period=month&limit=5"
+          }
+        },
+        {
+          "name": "2.9 Hourly Schedule (Zones & Devices)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w8_adminToken}}" }],
+            "url": "{{baseUrl}}/analytics/schedule"
+          }
+        }
+      ]
+    }
+  ]
+}

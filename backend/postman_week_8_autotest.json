@@ -1,0 +1,717 @@
+{
+  "info": {
+    "name": "Week 8 - Analytics & Defense Scenario AUTOTEST (Obsidian PC CLUB)",
+    "description": "Автотестова Postman-колекція Тижня 8 для перевірки RBAC, 3 заздалегідь відкритих досягнень (і закритого DRINKS_10_SESSION), повного сценарію захисту та всіх 5 ендпоінтів аналітики.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api", "type": "string" },
+    { "key": "w8_adminToken", "value": "", "type": "string" },
+    { "key": "w8_player1Token", "value": "", "type": "string" },
+    { "key": "w8_clientToken", "value": "", "type": "string" },
+    { "key": "w8_clientId", "value": "", "type": "string" },
+    { "key": "w8_zoneId", "value": "", "type": "string" },
+    { "key": "w8_tariffId", "value": "", "type": "string" },
+    { "key": "w8_freePlaceId", "value": "", "type": "string" },
+    { "key": "w8_bookingId", "value": "", "type": "string" },
+    { "key": "w8_sessionId", "value": "", "type": "string" },
+    { "key": "w8_customFrom", "value": "", "type": "string" },
+    { "key": "w8_customTo", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "0. Setup & Seed Assertions",
+      "item": [
+        {
+          "name": "Setup - Login Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Admin login 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has accessToken', () => pm.expect(json && json.data && json.data.accessToken).to.be.a('string'));",
+                  "if (json && json.data && json.data.accessToken) {",
+                  "  pm.collectionVariables.set('w8_adminToken', json.data.accessToken);",
+                  "}",
+                  "const today = new Date().toISOString().slice(0, 10);",
+                  "const weekAgo = new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10);",
+                  "pm.collectionVariables.set('w8_customFrom', weekAgo);",
+                  "pm.collectionVariables.set('w8_customTo', today);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"admin@obsidianclub.ua\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Setup - Login Player1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Player1 login 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "if (json && json.data && json.data.accessToken) {",
+                  "  pm.collectionVariables.set('w8_player1Token', json.data.accessToken);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"player1@gmail.com\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Verify Seeded Achievements (3 unlocked, DRINKS_10_SESSION locked)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Achievements 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "const list = (json && Array.isArray(json.data)) ? json.data : [];",
+                  "pm.test('Exactly 4 achievements exist', () => pm.expect(list.length).to.eql(4));",
+                  "const byCode = {};",
+                  "list.forEach(a => { byCode[a.code] = a; });",
+                  "pm.test('HOURS_10 unlocked in seed', () => pm.expect(byCode.HOURS_10 && byCode.HOURS_10.isUnlocked).to.eql(true));",
+                  "pm.test('HOURS_50 unlocked in seed', () => pm.expect(byCode.HOURS_50 && byCode.HOURS_50.isUnlocked).to.eql(true));",
+                  "pm.test('EARLY_SESSION unlocked in seed', () => pm.expect(byCode.EARLY_SESSION && byCode.EARLY_SESSION.isUnlocked).to.eql(true));",
+                  "pm.test('DRINKS_10_SESSION NOT unlocked in seed', () => pm.expect(byCode.DRINKS_10_SESSION && byCode.DRINKS_10_SESSION.isUnlocked).to.eql(false));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w8_player1Token}}" }],
+            "url": "{{baseUrl}}/achievements/my"
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. RBAC Checks",
+      "item": [
+        {
+          "name": "Analytics Dashboard Without Token -> 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Unauthorized 401', () => pm.response.to.have.status(401));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/analytics/dashboard-summary"
+          }
+        },
+        {
+          "name": "Analytics Dashboard As CLIENT -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Forbidden 403 for CLIENT', () => pm.response.to.have.status(403));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w8_player1Token}}" }],
+            "url": "{{baseUrl}}/analytics/dashboard-summary"
+          }
+        },
+        {
+          "name": "Analytics Custom Revenue Invalid Range -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Bad Request 400 for from > to', () => pm.response.to.have.status(400));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w8_adminToken}}" }],
+            "url": "{{baseUrl}}/analytics/revenue?period=custom&from=2026-12-25&to=2026-12-01"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Defense Scenario Flow",
+      "item": [
+        {
+          "name": "Register Client",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const ts = Date.now();",
+                  "pm.collectionVariables.set('w8_regEmail', `w8_auto_${ts}@test.ua`);",
+                  "pm.collectionVariables.set('w8_regPhone', `+38068${String(ts).slice(-7)}`);",
+                  "pm.collectionVariables.set('w8_regUsername', `w8_auto_${String(ts).slice(-6)}`);"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Register 201', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "if (json && json.data && json.data.user && json.data.user.id) {",
+                  "  pm.collectionVariables.set('w8_clientId', json.data.user.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{w8_regEmail}}\",\n  \"phone\": \"{{w8_regPhone}}\",\n  \"username\": \"{{w8_regUsername}}\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/register"
+          }
+        },
+        {
+          "name": "Login Registered Client",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Login 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "if (json && json.data && json.data.accessToken) {",
+                  "  pm.collectionVariables.set('w8_clientToken', json.data.accessToken);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"{{w8_regEmail}}\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Top-Up Balance",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Top-up 201', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Balance increased', () => pm.expect(json && json.data && json.data.newBalance).to.eql(500));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{w8_clientToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 500,\n  \"method\": \"CARD\"\n}"
+            },
+            "url": "{{baseUrl}}/payments/top-up"
+          }
+        },
+        {
+          "name": "Get Zones",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Zones 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "const list = (json && Array.isArray(json.data)) ? json.data : [];",
+                  "pm.test('At least 5 zones', () => pm.expect(list.length).to.be.at.least(5));",
+                  "if (list.length > 0) {",
+                  "  const std = list.find(z => z.name.includes('Standard')) || list[0];",
+                  "  pm.collectionVariables.set('w8_zoneId', std.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/zones"
+          }
+        },
+        {
+          "name": "Get Tariffs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Tariffs 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "const list = (json && Array.isArray(json.data)) ? json.data : [];",
+                  "const zoneId = pm.collectionVariables.get('w8_zoneId');",
+                  "if (list.length > 0) {",
+                  "  const match = list.find(t => t.zoneId === zoneId) || list[0];",
+                  "  pm.collectionVariables.set('w8_tariffId', match.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/tariffs"
+          }
+        },
+        {
+          "name": "Get Free Places",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Free places 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "const list = (json && Array.isArray(json.data)) ? json.data : [];",
+                  "const zoneId = pm.collectionVariables.get('w8_zoneId');",
+                  "pm.test('Has free place', () => pm.expect(list.length).to.be.greaterThan(0));",
+                  "if (list.length > 0) {",
+                  "  const place = list.find(p => p.zoneId === zoneId) || list[0];",
+                  "  pm.collectionVariables.set('w8_freePlaceId', place.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/computers?status=вільно"
+          }
+        },
+        {
+          "name": "Create Booking",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set('w8_bookingStart', new Date(Date.now() + 5 * 3600000).toISOString());",
+                  "pm.collectionVariables.set('w8_bookingEnd', new Date(Date.now() + 6 * 3600000).toISOString());"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Booking 201', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "if (json && json.data && json.data.id) {",
+                  "  pm.collectionVariables.set('w8_bookingId', json.data.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{w8_clientToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"placeId\": \"{{w8_freePlaceId}}\",\n  \"tariffId\": \"{{w8_tariffId}}\",\n  \"startTime\": \"{{w8_bookingStart}}\",\n  \"endTime\": \"{{w8_bookingEnd}}\"\n}"
+            },
+            "url": "{{baseUrl}}/bookings"
+          }
+        },
+        {
+          "name": "Admin Sees Booking",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Bookings list 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "const list = (json && Array.isArray(json.data)) ? json.data : [];",
+                  "const bookingId = pm.collectionVariables.get('w8_bookingId');",
+                  "pm.test('Created booking visible to admin', () => pm.expect(list.some(b => b.id === bookingId)).to.eql(true));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w8_adminToken}}" }],
+            "url": "{{baseUrl}}/bookings"
+          }
+        },
+        {
+          "name": "Admin Starts Session",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Session start 201', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "const sid = json && json.data && (json.data.sessionId || json.data.id);",
+                  "if (sid) {",
+                  "  pm.collectionVariables.set('w8_sessionId', sid);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{w8_adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{w8_clientId}}\",\n  \"computerId\": \"{{w8_freePlaceId}}\",\n  \"tariffId\": \"{{w8_tariffId}}\"\n}"
+            },
+            "url": "{{baseUrl}}/sessions/start"
+          }
+        },
+        {
+          "name": "Check Active Session Timer & Cost",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Active sessions 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "const list = (json && Array.isArray(json.data)) ? json.data : [];",
+                  "const sessionId = pm.collectionVariables.get('w8_sessionId');",
+                  "pm.test('Session is active', () => pm.expect(list.some(s => s.id === sessionId || s.sessionId === sessionId)).to.eql(true));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w8_adminToken}}" }],
+            "url": "{{baseUrl}}/sessions/active"
+          }
+        },
+        {
+          "name": "Admin Stops Session",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Session stop 200/201', () => pm.expect([200, 201]).to.include(pm.response.code));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{w8_adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentMethod\": \"BALANCE\"\n}"
+            },
+            "url": "{{baseUrl}}/sessions/{{w8_sessionId}}/stop"
+          }
+        },
+        {
+          "name": "Client History",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('History 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "const sessions = (json && Array.isArray(json.data)) ? json.data : [];",
+                  "const sessionId = pm.collectionVariables.get('w8_sessionId');",
+                  "pm.test('Session recorded in history', () => pm.expect(sessions.some(s => s.id === sessionId || s.sessionId === sessionId)).to.eql(true));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w8_clientToken}}" }],
+            "url": "{{baseUrl}}/users/{{w8_clientId}}/sessions"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Analytics Endpoints",
+      "item": [
+        {
+          "name": "Dashboard Summary",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Dashboard summary 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "const d = json && json.data;",
+                  "pm.test('Has shift timezone Europe/Kyiv', () => pm.expect(d && d.shift && d.shift.timezone).to.eql('Europe/Kyiv'));",
+                  "pm.test('Has active sessions count >= 1 (seeded)', () => pm.expect(d && d.activeSessions && d.activeSessions.count).to.be.at.least(1));",
+                  "pm.test('Has positive shift revenue', () => pm.expect(d && d.shiftRevenue && d.shiftRevenue.amount).to.be.greaterThan(0));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w8_adminToken}}" }],
+            "url": "{{baseUrl}}/analytics/dashboard-summary"
+          }
+        },
+        {
+          "name": "Revenue - Day (24 buckets)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Revenue day 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('24 hourly buckets', () => pm.expect(json && json.data && json.data.chartData && json.data.chartData.length).to.eql(24));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w8_adminToken}}" }],
+            "url": "{{baseUrl}}/analytics/revenue?period=day"
+          }
+        },
+        {
+          "name": "Revenue - Week (7 buckets)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Revenue week 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('7 daily buckets', () => pm.expect(json && json.data && json.data.chartData && json.data.chartData.length).to.eql(7));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w8_adminToken}}" }],
+            "url": "{{baseUrl}}/analytics/revenue?period=week"
+          }
+        },
+        {
+          "name": "Revenue - Month (30 buckets)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Revenue month 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('30 daily buckets', () => pm.expect(json && json.data && json.data.chartData && json.data.chartData.length).to.eql(30));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w8_adminToken}}" }],
+            "url": "{{baseUrl}}/analytics/revenue?period=month"
+          }
+        },
+        {
+          "name": "Revenue - Year (12 buckets)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Revenue year 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('12 monthly buckets', () => pm.expect(json && json.data && json.data.chartData && json.data.chartData.length).to.eql(12));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w8_adminToken}}" }],
+            "url": "{{baseUrl}}/analytics/revenue?period=year"
+          }
+        },
+        {
+          "name": "Revenue - Custom",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Revenue custom 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Custom period ok', () => pm.expect(json && json.data && json.data.period).to.eql('custom'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w8_adminToken}}" }],
+            "url": "{{baseUrl}}/analytics/revenue?period=custom&from={{w8_customFrom}}&to={{w8_customTo}}"
+          }
+        },
+        {
+          "name": "Utilization (Zones & Peak Hours)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Utilization 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has byZone array', () => pm.expect(json && json.data && Array.isArray(json.data.byZone)).to.eql(true));",
+                  "pm.test('Has peakHours array', () => pm.expect(json && json.data && Array.isArray(json.data.peakHours)).to.eql(true));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w8_adminToken}}" }],
+            "url": "{{baseUrl}}/analytics/utilization?period=week"
+          }
+        },
+        {
+          "name": "Popular Tariffs & Bar Sales",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Popular 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has topTariffs', () => pm.expect(json && json.data && Array.isArray(json.data.topTariffs) && json.data.topTariffs.length > 0).to.eql(true));",
+                  "pm.test('Has topProducts', () => pm.expect(json && json.data && Array.isArray(json.data.topProducts) && json.data.topProducts.length > 0).to.eql(true));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w8_adminToken}}" }],
+            "url": "{{baseUrl}}/analytics/popular?period=month&limit=5"
+          }
+        },
+        {
+          "name": "Hourly Schedule (Zones & Devices)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Schedule 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has 24 hours', () => pm.expect(json && json.data && json.data.hours && json.data.hours.length).to.eql(24));",
+                  "pm.test('Has zones and devices', () => pm.expect(json && json.data && json.data.zones.length > 0 && json.data.devices.length > 0).to.eql(true));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{w8_adminToken}}" }],
+            "url": "{{baseUrl}}/analytics/schedule"
+          }
+        }
+      ]
+    }
+  ]
+}

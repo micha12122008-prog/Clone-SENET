@@ -79,8 +79,8 @@ async function main() {
       balance: 450.0,
       bonusBalance: 80.0,
       avatarFrame: 'frame_pro_sniper',
-      totalPlayTimeMinutes: 1240,
-      totalSpent: 1650.0,
+      totalPlayTimeMinutes: 3240,
+      totalSpent: 3980.0,
     },
   });
 
@@ -203,7 +203,7 @@ async function main() {
       number: 4,
       name: 'PC-04',
       zoneId: zoneStandard.id,
-      status: PlaceStatus.FREE,
+      status: PlaceStatus.BUSY,
       coordinateX: 340,
       coordinateY: 100,
       row: 1,
@@ -267,7 +267,21 @@ async function main() {
       specs: { console: 'PlayStation 5', display: '4K OLED 65"' },
     },
   });
-  console.log('✅ Created 8 Places');
+
+  const place9 = await prisma.place.create({
+    data: {
+      number: 9,
+      name: 'VR-01',
+      zoneId: zoneVr.id,
+      status: PlaceStatus.FREE,
+      coordinateX: 740,
+      coordinateY: 100,
+      row: 1,
+      col: 1,
+      specs: { headset: 'Meta Quest 3', rig: 'Fanatec Sim Racing' },
+    },
+  });
+  console.log('✅ Created 9 Places (across all 5 Zones)');
 
   // 6. Ремонти
   await prisma.repair.create({
@@ -333,6 +347,17 @@ async function main() {
       description: 'Тариф для PlayStation 5 Lounge',
     },
   });
+
+  const tariffVr = await prisma.tariff.create({
+    data: {
+      name: '1 Година VR Arena',
+      type: TariffType.HOURLY,
+      zoneId: zoneVr.id,
+      price: 120.0,
+      durationMinutes: 60,
+      description: 'Тариф для VR / SIM Racing PRO',
+    },
+  });
   console.log('✅ Created Tariffs');
 
   // 8. Бронювання та допи
@@ -345,7 +370,7 @@ async function main() {
       endTime: new Date(Date.now() + 3600 * 1000 * 5),
       prepaidAmount: 220.0,
       isPaidOnline: true,
-      qrCode: 'QR_BOOKING_OBSIDIAN_VIP_01_TEST',
+      qrCode: 'OBS-VIP01-2026-8412',
     },
   });
 
@@ -360,7 +385,7 @@ async function main() {
   console.log('✅ Created Booking with Extras');
 
   // 9. Меню (7 категорій з ТЗ + окрема позиція «Димочок»)
-  await prisma.menuItem.create({
+  const menuAmericano = await prisma.menuItem.create({
     data: {
       name: 'Американо / Еспресо',
       category: 'Кава',
@@ -380,7 +405,7 @@ async function main() {
     },
   });
 
-  await prisma.menuItem.create({
+  const menuMonster = await prisma.menuItem.create({
     data: {
       name: 'Monster Energy Ultra White 0.5л',
       category: 'Енергетики',
@@ -390,7 +415,7 @@ async function main() {
     },
   });
 
-  await prisma.menuItem.create({
+  const menuRedBull = await prisma.menuItem.create({
     data: {
       name: 'Red Bull Energy Drink 0.25л',
       category: 'Енергетики',
@@ -420,7 +445,7 @@ async function main() {
     },
   });
 
-  await prisma.menuItem.create({
+  const menuTea = await prisma.menuItem.create({
     data: {
       name: 'Чай обліпиховий з медом',
       category: 'Чай',
@@ -440,7 +465,7 @@ async function main() {
     },
   });
 
-  await prisma.menuItem.create({
+  const menuChips = await prisma.menuItem.create({
     data: {
       name: 'Чипси Lay’s Сметана та Зелень 120г',
       category: 'Снеки',
@@ -450,7 +475,7 @@ async function main() {
     },
   });
 
-  await prisma.menuItem.create({
+  const menuDymochok = await prisma.menuItem.create({
     data: {
       name: 'Димочок',
       category: 'Снеки',
@@ -470,7 +495,7 @@ async function main() {
     },
   });
 
-  await prisma.menuItem.create({
+  const menuDoubleBurger = await prisma.menuItem.create({
     data: {
       name: 'Бургер Obsidian Double Cheese',
       category: 'Фастфуд',
@@ -480,7 +505,7 @@ async function main() {
     },
   });
 
-  await prisma.menuItem.create({
+  const menuCheesecake = await prisma.menuItem.create({
     data: {
       name: 'Чизкейк Нью-Йорк',
       category: 'Десерти',
@@ -500,10 +525,162 @@ async function main() {
     },
   });
 
-  // 10. Замовлення та позиції
+  // 9.5 Демо-сесії для аналітики (день / тиждень / місяць / рік + ранній старт до 08:00)
+  const CLUB_TZ = 'Europe/Kyiv';
+  const kyivParts = (d: Date) => {
+    const fmt = new Intl.DateTimeFormat('en-GB', {
+      timeZone: CLUB_TZ,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    });
+    const map: Record<string, string> = {};
+    for (const part of fmt.formatToParts(d)) {
+      if (part.type !== 'literal') map[part.type] = part.value;
+    }
+    return {
+      year: Number(map.year),
+      month: Number(map.month),
+      day: Number(map.day),
+      hour: Number(map.hour) % 24,
+      minute: Number(map.minute),
+    };
+  };
+  const kyivToUtc = (
+    year: number,
+    month: number,
+    day: number,
+    hour: number,
+    minute = 0,
+  ) => {
+    const guess = new Date(Date.UTC(year, month - 1, day, hour, minute, 0, 0));
+    const p1 = kyivParts(guess);
+    const off1 =
+      Date.UTC(p1.year, p1.month - 1, p1.day, p1.hour, p1.minute, 0, 0) -
+      guess.getTime();
+    const adj = new Date(guess.getTime() - off1);
+    const p2 = kyivParts(adj);
+    const off2 =
+      Date.UTC(p2.year, p2.month - 1, p2.day, p2.hour, p2.minute, 0, 0) -
+      adj.getTime();
+    return new Date(guess.getTime() - off2);
+  };
+  const daysAgoKyivAt = (daysAgo: number, hour: number, minute = 0) => {
+    const p = kyivParts(new Date());
+    const ref = new Date(Date.UTC(p.year, p.month - 1, p.day - daysAgo, 12, 0, 0));
+    return kyivToUtc(
+      ref.getUTCFullYear(),
+      ref.getUTCMonth() + 1,
+      ref.getUTCDate(),
+      hour,
+      minute,
+    );
+  };
+
+  const nowDate = new Date();
+  const nowKyiv = kyivParts(nowDate);
+  const earlyDayOffset = nowKyiv.hour >= 8 ? 0 : 1;
+
+  // Ранкова сесія до 08:00 для player1 (підтверджує досягнення EARLY_SESSION)
+  const sessionEarly = await prisma.session.create({
+    data: {
+      userId: player1.id,
+      placeId: place1.id,
+      tariffId: tariffStandard.id,
+      startedByAdminId: admin.id,
+      startTime: daysAgoKyivAt(earlyDayOffset, 5, 30),
+      actualEndTime: daysAgoKyivAt(earlyDayOffset, 7, 30),
+      plannedEndTime: daysAgoKyivAt(earlyDayOffset, 7, 30),
+      isActive: false,
+      isPaused: false,
+      totalCost: 120.0,
+    },
+  });
+
+  // 1 активна демо-сесія на PC-04 (player1) для живого дашборда (player2 лишається вільним для тестів)
+  const activeStart = new Date(nowDate.getTime() - 45 * 60 * 1000);
+  const activeSession = await prisma.session.create({
+    data: {
+      userId: player1.id,
+      placeId: place4.id,
+      tariffId: tariffStandard.id,
+      startedByAdminId: admin.id,
+      startTime: activeStart,
+      plannedEndTime: new Date(activeStart.getTime() + 120 * 60 * 1000),
+      isActive: true,
+      isPaused: false,
+      totalCost: 0.0,
+    },
+  });
+
+  // Денна / тижнева / місячна / річна історія завершених сесій
+  const sessionTodayVip = await prisma.session.create({
+    data: {
+      userId: player1.id,
+      placeId: place6.id,
+      tariffId: tariffVip.id,
+      startedByAdminId: admin.id,
+      startTime: new Date(nowDate.getTime() - 3 * 3600 * 1000),
+      actualEndTime: new Date(nowDate.getTime() - 1 * 3600 * 1000),
+      plannedEndTime: new Date(nowDate.getTime() - 1 * 3600 * 1000),
+      isActive: false,
+      isPaused: false,
+      totalCost: 220.0,
+    },
+  });
+
+  const historicalSessionsData = [
+    // Тиждень
+    { userId: player1.id, placeId: place2.id, tariffId: tariff3Plus1.id, daysAgo: 1, startH: 18, endH: 22, cost: 180.0 },
+    { userId: player2.id, placeId: place7.id, tariffId: tariffBootcamp.id, daysAgo: 2, startH: 19, endH: 21, cost: 150.0 },
+    { userId: player1.id, placeId: place8.id, tariffId: tariffPs.id, daysAgo: 3, startH: 17, endH: 20, cost: 240.0 },
+    { userId: player2.id, placeId: place9.id, tariffId: tariffVr.id, daysAgo: 4, startH: 16, endH: 18, cost: 240.0 },
+    { userId: player1.id, placeId: place5.id, tariffId: tariffVip.id, daysAgo: 5, startH: 20, endH: 23, cost: 330.0 },
+    // Місяць
+    { userId: player1.id, placeId: place1.id, tariffId: tariffStandard.id, daysAgo: 10, startH: 18, endH: 21, cost: 180.0 },
+    { userId: player2.id, placeId: place6.id, tariffId: tariffVip.id, daysAgo: 14, startH: 19, endH: 22, cost: 330.0 },
+    { userId: player1.id, placeId: place7.id, tariffId: tariffBootcamp.id, daysAgo: 18, startH: 15, endH: 19, cost: 300.0 },
+    { userId: player2.id, placeId: place8.id, tariffId: tariffPs.id, daysAgo: 24, startH: 18, endH: 20, cost: 160.0 },
+    // Рік (попередні місяці)
+    { userId: player1.id, placeId: place1.id, tariffId: tariff3Plus1.id, daysAgo: 45, startH: 14, endH: 18, cost: 180.0 },
+    { userId: player1.id, placeId: place5.id, tariffId: tariffVip.id, daysAgo: 75, startH: 19, endH: 22, cost: 330.0 },
+    { userId: player2.id, placeId: place9.id, tariffId: tariffVr.id, daysAgo: 110, startH: 17, endH: 19, cost: 240.0 },
+    { userId: player1.id, placeId: place2.id, tariffId: tariffStandard.id, daysAgo: 150, startH: 18, endH: 21, cost: 180.0 },
+    { userId: player1.id, placeId: place7.id, tariffId: tariffBootcamp.id, daysAgo: 200, startH: 16, endH: 20, cost: 300.0 },
+    { userId: player2.id, placeId: place8.id, tariffId: tariffPs.id, daysAgo: 260, startH: 19, endH: 21, cost: 160.0 },
+  ];
+
+  const createdHistoricalSessions = [];
+  for (const hs of historicalSessionsData) {
+    const startTime = daysAgoKyivAt(hs.daysAgo, hs.startH, 0);
+    const endTime = daysAgoKyivAt(hs.daysAgo, hs.endH, 0);
+    const row = await prisma.session.create({
+      data: {
+        userId: hs.userId,
+        placeId: hs.placeId,
+        tariffId: hs.tariffId,
+        startedByAdminId: admin.id,
+        startTime,
+        actualEndTime: endTime,
+        plannedEndTime: endTime,
+        isActive: false,
+        isPaused: false,
+        totalCost: hs.cost,
+      },
+    });
+    createdHistoricalSessions.push(row);
+  }
+  console.log(`✅ Created ${2 + 1 + createdHistoricalSessions.length} Demo Sessions (1 active, rest historical)`);
+
+  // 10. Замовлення та позиції (різні категорії, БЕЗ 10+ напоїв в одній сесії)
   const order = await prisma.order.create({
     data: {
       userId: player1.id,
+      sessionId: sessionTodayVip.id,
+      placeNumber: 6,
       status: OrderStatus.new,
       totalAmount: 160.0,
       paymentType: PaymentMethod.BALANCE,
@@ -529,32 +706,210 @@ async function main() {
       subtotal: 120.0,
     },
   });
-  console.log('✅ Created Menu & Order with Items');
 
-  // 11. Журнал балансу та платежі
-  await prisma.balanceLedger.create({
+  const orderEarlyCoffee = await prisma.order.create({
     data: {
       userId: player1.id,
-      amount: 500.0,
-      balanceBefore: 0.0,
-      balanceAfter: 500.0,
-      description: 'Поповнення балансу через касу',
-      isCashAdmin: true,
+      sessionId: sessionEarly.id,
+      placeNumber: 1,
+      status: OrderStatus.issued,
+      totalAmount: 45.0,
+      paymentType: PaymentMethod.BALANCE,
+      createdAt: daysAgoKyivAt(earlyDayOffset, 6, 0),
+    },
+  });
+  await prisma.orderItem.create({
+    data: {
+      orderId: orderEarlyCoffee.id,
+      menuItemId: menuAmericano.id,
+      quantity: 1,
+      unitPrice: 45.0,
+      subtotal: 45.0,
     },
   });
 
-  await prisma.payment.create({
+  const orderActive = await prisma.order.create({
     data: {
       userId: player1.id,
-      amount: 500.0,
-      method: PaymentMethod.CASH,
+      sessionId: activeSession.id,
+      placeNumber: 4,
+      status: OrderStatus.preparing,
+      totalAmount: 115.0,
+      paymentType: PaymentMethod.BALANCE,
+      createdAt: new Date(nowDate.getTime() - 25 * 60 * 1000),
     },
   });
+  await prisma.orderItem.create({
+    data: {
+      orderId: orderActive.id,
+      menuItemId: menuMonster.id,
+      quantity: 1,
+      unitPrice: 65.0,
+      subtotal: 65.0,
+    },
+  });
+  await prisma.orderItem.create({
+    data: {
+      orderId: orderActive.id,
+      menuItemId: menuChips.id,
+      quantity: 1,
+      unitPrice: 50.0,
+      subtotal: 50.0,
+    },
+  });
+
+  const historicalOrders = [
+    { userId: player1.id, placeNumber: 2, daysAgo: 1, hour: 19, items: [{ item: menuMonster, qty: 2 }, { item: menuDoubleBurger, qty: 1 }] },
+    { userId: player2.id, placeNumber: 7, daysAgo: 2, hour: 20, items: [{ item: menuRedBull, qty: 2 }, { item: menuCola, qty: 1 }] },
+    { userId: player1.id, placeNumber: 8, daysAgo: 4, hour: 17, items: [{ item: menuTea, qty: 1 }, { item: menuCheesecake, qty: 1 }, { item: menuChips, qty: 1 }] },
+    { userId: player1.id, placeNumber: 5, daysAgo: 12, hour: 21, items: [{ item: menuAmericano, qty: 2 }, { item: menuDymochok, qty: 1 }] },
+    { userId: player2.id, placeNumber: 6, daysAgo: 48, hour: 19, items: [{ item: menuRedBull, qty: 1 }, { item: menuBurger, qty: 1 }] },
+  ];
+
+  for (const ho of historicalOrders) {
+    const totalAmount = ho.items.reduce((s, i) => s + Number(i.item.price) * i.qty, 0);
+    const created = await prisma.order.create({
+      data: {
+        userId: ho.userId,
+        placeNumber: ho.placeNumber,
+        status: OrderStatus.issued,
+        totalAmount,
+        paymentType: PaymentMethod.BALANCE,
+        createdAt: daysAgoKyivAt(ho.daysAgo, ho.hour, 15),
+      },
+    });
+    for (const line of ho.items) {
+      await prisma.orderItem.create({
+        data: {
+          orderId: created.id,
+          menuItemId: line.item.id,
+          quantity: line.qty,
+          unitPrice: line.item.price,
+          subtotal: Number(line.item.price) * line.qty,
+        },
+      });
+    }
+  }
+  console.log('✅ Created Menu & Historical Orders with Items');
+
+  // 11. Журнал балансу та платежі (реалістична історія поповнень і списань)
+  await prisma.balanceLedger.createMany({
+    data: [
+      {
+        userId: player1.id,
+        amount: 1000.0,
+        balanceBefore: 0.0,
+        balanceAfter: 1000.0,
+        description: 'Поповнення балансу через касу клубу (готівка)',
+        isCashAdmin: true,
+        createdAt: daysAgoKyivAt(5, 19, 40),
+      },
+      {
+        userId: player1.id,
+        amount: -330.0,
+        balanceBefore: 1000.0,
+        balanceAfter: 670.0,
+        description: 'Оплата ігрової сесії (VIP OLED 240Hz, 3 год)',
+        isCashAdmin: false,
+        createdAt: daysAgoKyivAt(5, 23, 0),
+      },
+      {
+        userId: player2.id,
+        amount: 600.0,
+        balanceBefore: 0.0,
+        balanceAfter: 600.0,
+        description: 'Поповнення балансу карткою',
+        isCashAdmin: false,
+        createdAt: daysAgoKyivAt(4, 15, 50),
+      },
+      {
+        userId: player2.id,
+        amount: -240.0,
+        balanceBefore: 600.0,
+        balanceAfter: 360.0,
+        description: 'Оплата ігрової сесії (VR / SIM Racing PRO, 2 год)',
+        isCashAdmin: false,
+        createdAt: daysAgoKyivAt(4, 18, 0),
+      },
+      {
+        userId: player2.id,
+        amount: -180.0,
+        balanceBefore: 360.0,
+        balanceAfter: 180.0,
+        description: 'Оплата замовлення у барі (Red Bull x2, Coca-Cola)',
+        isCashAdmin: false,
+        createdAt: daysAgoKyivAt(2, 20, 15),
+      },
+      {
+        userId: player1.id,
+        amount: 500.0,
+        balanceBefore: 290.0,
+        balanceAfter: 790.0,
+        description: 'Поповнення балансу через касу клубу (готівка)',
+        isCashAdmin: true,
+        createdAt: daysAgoKyivAt(1, 17, 45),
+      },
+      {
+        userId: player1.id,
+        amount: -220.0,
+        balanceBefore: 790.0,
+        balanceAfter: 570.0,
+        description: 'Оплата ігрової сесії (VIP OLED 240Hz, 2 год)',
+        isCashAdmin: false,
+        createdAt: new Date(nowDate.getTime() - 1 * 3600 * 1000),
+      },
+      {
+        userId: player1.id,
+        amount: -120.0,
+        balanceBefore: 570.0,
+        balanceAfter: 450.0,
+        description: 'Оплата ранкової сесії (Standard Zone, 2 год)',
+        isCashAdmin: false,
+        createdAt: daysAgoKyivAt(earlyDayOffset, 7, 30),
+      },
+    ],
+  });
+
+  await prisma.payment.createMany({
+    data: [
+      { userId: player1.id, amount: 1000.0, method: PaymentMethod.CASH, createdAt: daysAgoKyivAt(5, 19, 40) },
+      { userId: player2.id, amount: 600.0, method: PaymentMethod.CARD, createdAt: daysAgoKyivAt(4, 15, 50) },
+      { userId: player1.id, amount: 500.0, method: PaymentMethod.CASH, createdAt: daysAgoKyivAt(1, 17, 45) },
+    ],
+  });
+
+  // 11.5 Відгуки клієнтів після завершених сесій
+  await prisma.review.createMany({
+    data: [
+      {
+        userId: player1.id,
+        sessionId: sessionTodayVip.id,
+        rating: 5,
+        comment: 'Топові OLED 240Hz монітори, тихо і комфортно. Сервіс бару дуже швидкий!',
+        createdAt: new Date(nowDate.getTime() - 50 * 60 * 1000),
+      },
+      {
+        userId: player1.id,
+        sessionId: sessionEarly.id,
+        rating: 5,
+        comment: 'Зручно тренуватися зранку — зал чистий, американо супер.',
+        createdAt: daysAgoKyivAt(earlyDayOffset, 7, 40),
+      },
+      {
+        userId: player2.id,
+        sessionId: createdHistoricalSessions[1].id,
+        rating: 4,
+        comment: 'Класна кімната Bootcamp для командних ігор, FPS стабільний.',
+        createdAt: daysAgoKyivAt(2, 21, 15),
+      },
+    ],
+  });
+  console.log('✅ Created Balance Ledger, Payments & 3 Reviews');
 
   // 12. Турніри, матчі та заявки
   const tournament = await prisma.tournament.create({
     data: {
-      title: 'Obsidian CS2 Autumn Masters 5v5',
+      title: 'Obsidian CS2 Winter Masters 5v5',
       game: 'CS2',
       format: 'TEAM_5X5',
       status: TournamentStatus.REGISTRATION,
@@ -588,6 +943,8 @@ async function main() {
   console.log('✅ Created Tournament, Application and Match');
 
   // 13. Досягнення (рівно 4 відповідно до ТЗ Тижня 7)
+  // За ТЗ Тижня 8: сид заздалегідь закриває 3 досягнення (HOURS_10, HOURS_50, EARLY_SESSION)
+  // для player1. DRINKS_10_SESSION НЕ зашивається в сид (показується живою дією на захисті).
   const achHours10 = await prisma.achievement.create({
     data: {
       code: 'HOURS_10',
@@ -596,7 +953,7 @@ async function main() {
     },
   });
 
-  await prisma.achievement.create({
+  const achHours50 = await prisma.achievement.create({
     data: {
       code: 'HOURS_50',
       title: '50 годин у клубі',
@@ -604,7 +961,7 @@ async function main() {
     },
   });
 
-  await prisma.achievement.create({
+  const achEarly = await prisma.achievement.create({
     data: {
       code: 'EARLY_SESSION',
       title: 'Ранній старт (до 08:00)',
@@ -620,24 +977,49 @@ async function main() {
     },
   });
 
-  await prisma.userAchievement.create({
-    data: {
-      userId: player1.id,
-      achievementId: achHours10.id,
-    },
+  await prisma.userAchievement.createMany({
+    data: [
+      { userId: player1.id, achievementId: achHours10.id },
+      { userId: player1.id, achievementId: achHours50.id },
+      { userId: player1.id, achievementId: achEarly.id },
+    ],
   });
-  console.log('✅ Created 4 Achievements & linked HOURS_10 to player1');
+  console.log('✅ Created 4 Achievements & pre-unlocked HOURS_10, HOURS_50, EARLY_SESSION for player1 (DRINKS_10_SESSION NOT seeded)');
 
   // 14. Сповіщення
-  await prisma.notification.create({
-    data: {
-      userId: player1.id,
-      title: 'Ласкаво просимо до Obsidian!',
-      message: 'Вам нараховано 80 бонусних балів на перший візит.',
-      isRead: false,
-    },
+  await prisma.notification.createMany({
+    data: [
+      {
+        userId: player1.id,
+        title: 'Ласкаво просимо до Obsidian!',
+        message: 'Вам нараховано 80 бонусних балів на перший візит.',
+        isRead: false,
+        createdAt: daysAgoKyivAt(5, 19, 30),
+      },
+      {
+        userId: player1.id,
+        title: 'Досягнення розблоковано: 50 годин у клубі',
+        message: 'Вітаємо! Ви отримали нову рамку профілю frame_50_hours.',
+        isRead: false,
+        createdAt: daysAgoKyivAt(1, 22, 5),
+      },
+      {
+        userId: player2.id,
+        title: 'Турнір Obsidian CS2 Winter Masters 5v5',
+        message: 'Реєстрація команд відкрита! Призовий фонд — 25 000 грн.',
+        isRead: false,
+        createdAt: new Date(nowDate.getTime() - 2 * 3600 * 1000),
+      },
+      {
+        userId: admin.id,
+        title: 'Нагадування по ремонту PC-03',
+        message: 'Запланована заміна клавіатури Logitech G Pro на місці PC-03 (Standard Zone).',
+        isRead: false,
+        createdAt: new Date(nowDate.getTime() - 3 * 3600 * 1000),
+      },
+    ],
   });
-  console.log('✅ Created Notification');
+  console.log('✅ Created 4 Notifications');
 
   console.log('\n🎉 Seeding completed successfully!');
 }
