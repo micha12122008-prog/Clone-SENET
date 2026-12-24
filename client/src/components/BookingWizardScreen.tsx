@@ -1408,7 +1408,7 @@ export function BookingWizardScreen({
                           >
                             {ruleCheck.allowed
                               ? t.ruleAllowedBadge
-                              : `${t.ruleLockedBadge} (${Math.max(0, ruleCheck.minutesUntilStart)} хв)`}
+                              : `${t.ruleLockedBadge} (${Math.max(0, ruleCheck.minutesUntilStart)} ${locale === 'en' ? 'min' : 'хв'})`}
                           </span>
                         )}
                       </div>
@@ -1450,7 +1450,7 @@ export function BookingWizardScreen({
                         <div className="text-xs text-zinc-400">
                           +{' '}
                           {booking.extras
-                            .map((e) => `${e.name} ×${e.quantity}`)
+                            .map((e) => `${localizeDynamicText(e.name, locale)} ×${e.quantity}`)
                             .join(', ')}
                         </div>
                       )}

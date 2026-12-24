@@ -323,7 +323,7 @@ export function TournamentsScreen({
   return (
     <section
       aria-label={t.aria}
-      className="mx-auto flex w-full max-w-6xl flex-col gap-6 py-3 sm:py-6"
+      className="mx-auto flex w-full max-w-6xl flex-col gap-6 py-2 sm:py-4"
     >
       <div className="rounded-3xl border border-zinc-800 bg-zinc-900/90 p-5 shadow-2xl sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -415,7 +415,7 @@ export function TournamentsScreen({
                 </h2>
                 {selectedTournament.description && (
                   <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-zinc-400 sm:text-sm">
-                    {selectedTournament.description}
+                    {localizeDynamicText(selectedTournament.description, locale)}
                   </p>
                 )}
               </div>
@@ -562,7 +562,7 @@ export function TournamentsScreen({
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
                           <span className="font-semibold text-zinc-300">
-                            {match.roundLabel}
+                            {localizeDynamicText(match.roundLabel, locale)}
                           </span>
                           <span className="font-mono uppercase">{match.status}</span>
                         </div>

@@ -267,7 +267,7 @@ export function SettingsScreen({
   return (
     <section
       aria-label={t.aria}
-      className="mx-auto flex w-full max-w-5xl flex-col gap-6 py-3 sm:py-6"
+      className="mx-auto flex w-full max-w-6xl flex-col gap-6 py-2 sm:py-4"
     >
       <div className="rounded-3xl border border-zinc-800 bg-zinc-900/90 p-5 shadow-2xl sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -522,7 +522,7 @@ export function SettingsScreen({
                   role="status"
                   className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200"
                 >
-                  {deleteStubNotice}
+                  {localizeDynamicText(deleteStubNotice, locale)}
                 </div>
               )}
 
@@ -555,8 +555,12 @@ export function SettingsScreen({
                       key={page.slug}
                       className="rounded-2xl border border-zinc-800 bg-zinc-950 p-4"
                     >
-                      <h3 className="text-sm font-bold text-white">{page.title}</h3>
-                      <p className="mt-1 text-xs text-zinc-500">{page.message}</p>
+                      <h3 className="text-sm font-bold text-white">
+                        {localizeDynamicText(page.title, locale)}
+                      </h3>
+                      <p className="mt-1 text-xs text-zinc-500">
+                        {localizeDynamicText(page.message, locale)}
+                      </p>
                     </div>
                   ))
                 ) : (

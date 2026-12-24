@@ -18,6 +18,10 @@ import type {
   ProfileCustomizationState,
   TournamentDto,
 } from '../types/tournament'
+import {
+  PROFILE_AVATAR_LIBRARY,
+  PROFILE_BANNER_LIBRARY,
+} from '../utils/clubMedia'
 
 interface ClientCabinetViewProps {
   locale?: ShellLocale
@@ -32,51 +36,6 @@ interface ClientCabinetViewProps {
 
 const TOP_UP_PRESETS = [100, 200, 500] as const
 
-const AVATAR_LIBRARY: Array<{ id: string; label: string; dataUri: string }> = [
-  {
-    id: 'cyber-violet',
-    label: 'Cyber Neon',
-    dataUri:
-      "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'><rect width='80' height='80' rx='20' fill='%232e1065'/><circle cx='40' cy='32' r='14' fill='%23a78bfa'/><path d='M16 70c4-15 14-22 24-22s20 7 24 22' fill='%237c3aed'/></svg>",
-  },
-  {
-    id: 'emerald-pro',
-    label: 'Emerald Pro',
-    dataUri:
-      "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'><rect width='80' height='80' rx='20' fill='%23022c22'/><polygon points='40,14 62,40 40,66 18,40' fill='%2334d399'/><circle cx='40' cy='40' r='10' fill='%23059669'/></svg>",
-  },
-  {
-    id: 'amber-ace',
-    label: 'Amber Ace',
-    dataUri:
-      "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'><rect width='80' height='80' rx='20' fill='%23451a03'/><circle cx='40' cy='40' r='22' fill='%23f59e0b'/><polygon points='40,22 46,35 60,37 50,46 52,60 40,53 28,60 30,46 20,37 34,35' fill='%23fef3c7'/></svg>",
-  },
-  {
-    id: 'crimson-sniper',
-    label: 'Crimson Aim',
-    dataUri:
-      "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'><rect width='80' height='80' rx='20' fill='%234c0519'/><circle cx='40' cy='40' r='20' fill='none' stroke='%23fb7185' stroke-width='5'/><line x1='40' y1='12' x2='40' y2='68' stroke='%23fda4af' stroke-width='4'/><line x1='12' y1='40' x2='68' y2='40' stroke='%23fda4af' stroke-width='4'/></svg>",
-  },
-]
-
-const BANNER_PRESETS: Array<{ id: string; label: string; className: string }> = [
-  {
-    id: 'obsidian-violet',
-    label: 'Obsidian Violet',
-    className: 'from-violet-950 via-zinc-900 to-fuchsia-950',
-  },
-  {
-    id: 'cyber-emerald',
-    label: 'Cyber Emerald',
-    className: 'from-emerald-950 via-zinc-900 to-cyan-950',
-  },
-  {
-    id: 'arena-gold',
-    label: 'Arena Gold',
-    className: 'from-amber-950 via-zinc-900 to-rose-950',
-  },
-]
-
 const FRAME_STYLES: Record<string, string> = {
   none: 'ring-2 ring-zinc-700',
   frame_10h_veteran: 'ring-4 ring-violet-400 shadow-lg shadow-violet-500/40',
@@ -88,28 +47,37 @@ const FRAME_STYLES: Record<string, string> = {
 const PROFILE_STORAGE_PREFIX = 'obsidian_profile_custom_'
 
 function loadProfileCustomization(userId: string): ProfileCustomizationState {
+  const defaultAvatar = PROFILE_AVATAR_LIBRARY[0].imageUrl
+  const defaultBanner = PROFILE_BANNER_LIBRARY[0].id
   try {
     const raw = window.localStorage.getItem(`${PROFILE_STORAGE_PREFIX}${userId}`)
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<ProfileCustomizationState>
+      const validAvatar =
+        parsed.avatarUrl && !parsed.avatarUrl.startsWith('data:image/svg+xml')
+          ? parsed.avatarUrl
+          : defaultAvatar
+      const validBanner = PROFILE_BANNER_LIBRARY.some((b) => b.id === parsed.bannerId)
+        ? (parsed.bannerId as string)
+        : defaultBanner
       return {
-        avatarUrl: parsed.avatarUrl || AVATAR_LIBRARY[0].dataUri,
-        bannerId: parsed.bannerId || BANNER_PRESETS[0].id,
+        avatarUrl: validAvatar,
+        bannerId: validBanner,
         statusText: parsed.statusText || 'Готовий до катки',
         equippedFrame: parsed.equippedFrame || 'none',
       }
     }
   } catch {
     return {
-      avatarUrl: AVATAR_LIBRARY[0].dataUri,
-      bannerId: BANNER_PRESETS[0].id,
+      avatarUrl: defaultAvatar,
+      bannerId: defaultBanner,
       statusText: 'Готовий до катки',
       equippedFrame: 'none',
     }
   }
   return {
-    avatarUrl: AVATAR_LIBRARY[0].dataUri,
-    bannerId: BANNER_PRESETS[0].id,
+    avatarUrl: defaultAvatar,
+    bannerId: defaultBanner,
     statusText: 'Готовий до катки',
     equippedFrame: 'none',
   }
@@ -123,6 +91,8 @@ const PROFILE_TEXT = {
     closeEditBtn: 'Згорнути',
     settingsBtn: 'Налаштування',
     uploadPhotoLabel: 'Завантажити своє фото',
+    choosePhotoBtn: 'Обрати фото',
+    noPhotoSelected: 'Файл не вибрано',
     libraryLabel: 'Або оберіть аватар із бібліотеки',
     bannerLabel: 'Банер профілю',
     statusInputLabel: 'Статус гравця',
@@ -159,6 +129,8 @@ const PROFILE_TEXT = {
     closeEditBtn: 'Close',
     settingsBtn: 'Settings',
     uploadPhotoLabel: 'Upload your photo',
+    choosePhotoBtn: 'Choose Photo',
+    noPhotoSelected: 'No file chosen',
     libraryLabel: 'Or pick an avatar from the library',
     bannerLabel: 'Profile Banner',
     statusInputLabel: 'Player Status',
@@ -212,6 +184,7 @@ export function ClientCabinetView({
   const [lastName, setLastName] = useState<string>(user.lastName ?? '')
   const [phone, setPhone] = useState<string>(user.phone ?? '')
   const [isSavingProfile, setIsSavingProfile] = useState<boolean>(false)
+  const [selectedFileName, setSelectedFileName] = useState<string | null>(null)
   const [profileMessage, setProfileMessage] = useState<string | null>(null)
   const [profileError, setProfileError] = useState<string | null>(null)
   const [copiedShareLink, setCopiedShareLink] = useState<boolean>(false)
@@ -241,7 +214,7 @@ export function ClientCabinetView({
     let mounted = true
     Promise.all([
       fetchMyAchievements().catch(() => [] as AchievementDto[]),
-      fetchMySessionHistory().catch(() => [] as ClientSessionHistoryItemDto[]),
+      fetchMySessionHistory(user.id).catch(() => [] as ClientSessionHistoryItemDto[]),
       fetchMyTournaments()
         .catch(() => fetchTournaments().catch(() => [] as TournamentDto[])),
       fetchMyBalanceLedger().catch(() => [] as BalanceLedgerEntryDto[]),
@@ -255,7 +228,7 @@ export function ClientCabinetView({
     return () => {
       mounted = false
     }
-  }, [])
+  }, [user.id])
 
   const displayUsername = user.username || user.firstName || 'player'
 
@@ -275,7 +248,8 @@ export function ClientCabinetView({
   )
 
   const activeBanner =
-    BANNER_PRESETS.find((b) => b.id === custom.bannerId) ?? BANNER_PRESETS[0]
+    PROFILE_BANNER_LIBRARY.find((b) => b.id === custom.bannerId) ??
+    PROFILE_BANNER_LIBRARY[0]
   const activeFrameClass =
     FRAME_STYLES[custom.equippedFrame] ??
     (custom.equippedFrame !== 'none'
@@ -301,6 +275,7 @@ export function ClientCabinetView({
   const handlePhotoUpload = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
+    setSelectedFileName(file.name)
     const reader = new FileReader()
     reader.onload = () => {
       if (typeof reader.result === 'string') {
@@ -389,14 +364,19 @@ export function ClientCabinetView({
   return (
     <section
       aria-label={t.cabinetAria}
-      className="mx-auto flex w-full max-w-5xl flex-col gap-6 py-3 sm:py-6"
+      className="mx-auto flex w-full max-w-6xl flex-col gap-6 py-2 sm:py-4"
     >
       <div className="overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-900/90 shadow-2xl">
-        <div
-          className={`h-28 w-full bg-gradient-to-r ${activeBanner.className} sm:h-36`}
-        />
+        <div className="relative h-36 w-full overflow-hidden bg-zinc-950 sm:h-48">
+          <img
+            src={activeBanner.imageUrl}
+            alt={activeBanner.label}
+            className="h-full w-full object-cover"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-zinc-900 via-zinc-900/30 to-transparent" />
+        </div>
 
-        <div className="px-6 pb-6 sm:px-8 sm:pb-8">
+        <div className="relative px-6 pb-6 sm:px-8 sm:pb-8">
           <div className="-mt-12 flex flex-wrap items-end justify-between gap-4">
             <div className="flex items-end gap-4">
               <img
@@ -409,7 +389,7 @@ export function ClientCabinetView({
                   {user.username}
                 </h1>
                 <p className="text-xs font-medium text-violet-300">
-                  {custom.statusText}
+                  {localizeDynamicText(custom.statusText, locale)}
                 </p>
               </div>
             </div>
@@ -473,40 +453,48 @@ export function ClientCabinetView({
             >
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-300">
+                  <div className="block text-xs font-semibold text-zinc-300">
                     {pt.uploadPhotoLabel}
-                  </label>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handlePhotoUpload}
-                    className="mt-1.5 block w-full text-xs text-zinc-300 file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-violet-600 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-white"
-                  />
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-3">
+                    <label className="cursor-pointer rounded-xl bg-violet-600 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-violet-500">
+                      {pt.choosePhotoBtn}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handlePhotoUpload}
+                        className="sr-only"
+                      />
+                    </label>
+                    <span className="truncate text-xs text-zinc-400">
+                      {selectedFileName ?? pt.noPhotoSelected}
+                    </span>
+                  </div>
                 </div>
 
                 <div>
                   <div className="text-xs font-semibold text-zinc-300">
                     {pt.libraryLabel}
                   </div>
-                  <div className="mt-1.5 flex items-center gap-2">
-                    {AVATAR_LIBRARY.map((preset) => (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                    {PROFILE_AVATAR_LIBRARY.map((preset) => (
                       <button
                         key={preset.id}
                         type="button"
                         onClick={() =>
-                          setCustom((prev) => ({ ...prev, avatarUrl: preset.dataUri }))
+                          setCustom((prev) => ({ ...prev, avatarUrl: preset.imageUrl }))
                         }
-                        title={preset.label}
+                        title={localizeDynamicText(preset.label, locale)}
                         className={`cursor-pointer overflow-hidden rounded-xl border-2 transition ${
-                          custom.avatarUrl === preset.dataUri
+                          custom.avatarUrl === preset.imageUrl
                             ? 'border-violet-400'
                             : 'border-zinc-800 hover:border-zinc-600'
                         }`}
                       >
                         <img
-                          src={preset.dataUri}
-                          alt={preset.label}
-                          className="h-10 w-10 object-cover"
+                          src={preset.imageUrl}
+                          alt={localizeDynamicText(preset.label, locale)}
+                          className="h-12 w-12 object-cover"
                         />
                       </button>
                     ))}
@@ -518,21 +506,28 @@ export function ClientCabinetView({
                 <div className="text-xs font-semibold text-zinc-300">
                   {pt.bannerLabel}
                 </div>
-                <div className="mt-1.5 flex flex-wrap gap-2">
-                  {BANNER_PRESETS.map((banner) => (
+                <div className="mt-2 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                  {PROFILE_BANNER_LIBRARY.map((banner) => (
                     <button
                       key={banner.id}
                       type="button"
                       onClick={() =>
                         setCustom((prev) => ({ ...prev, bannerId: banner.id }))
                       }
-                      className={`cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                      className={`group relative cursor-pointer overflow-hidden rounded-xl border-2 text-left transition ${
                         custom.bannerId === banner.id
-                          ? 'border-violet-400 bg-violet-500/20 text-white'
-                          : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-white'
+                          ? 'border-violet-400'
+                          : 'border-zinc-800 hover:border-zinc-600'
                       }`}
                     >
-                      {banner.label}
+                      <img
+                        src={banner.imageUrl}
+                        alt={localizeDynamicText(banner.label, locale)}
+                        className="h-14 w-full object-cover"
+                      />
+                      <div className="bg-zinc-950/90 px-2 py-1 text-[11px] font-semibold text-zinc-200">
+                        {localizeDynamicText(banner.label, locale)}
+                      </div>
                     </button>
                   ))}
                 </div>
@@ -640,7 +635,9 @@ export function ClientCabinetView({
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-bold text-white">{ach.title}</h3>
+                    <h3 className="text-sm font-bold text-white">
+                      {localizeDynamicText(ach.title, locale)}
+                    </h3>
                     <span
                       className={`rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${
                         ach.unlocked
@@ -651,7 +648,9 @@ export function ClientCabinetView({
                       {ach.unlocked ? pt.unlockedBadge : pt.lockedBadge}
                     </span>
                   </div>
-                  <p className="mt-1 text-xs text-zinc-400">{ach.description}</p>
+                  <p className="mt-1 text-xs text-zinc-400">
+                    {localizeDynamicText(ach.description, locale)}
+                  </p>
                 </div>
 
                 {ach.unlocked && ach.rewardFrame && (

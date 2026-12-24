@@ -11,3 +11,17 @@
 | `client` | Михайло |
 
 Один pull request на свою частину тижня, у `main` напряму не комітити.
+
+## Локальний запуск і сценарій захисту
+
+Повна покрокова інструкція запуску на чистому середовищі через `docker compose up` та сценарій демонстрації (від реєстрації клієнта до аналітики адміна) наведені у файлі [`docs/ЗАХИСТ.md`](docs/ЗАХИСТ.md).
+
+```bash
+docker compose down -v
+docker compose up --build -d
+docker compose exec backend npm run db:seed
+```
+
+- Клієнт: `http://localhost:5173`
+- Адмін-панель: `http://localhost:5174`
+- Backend API / Swagger: `http://localhost:5000/api/docs`
